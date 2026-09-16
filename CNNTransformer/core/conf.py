@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date
 from pathlib import Path
 
+from .config_path import config_base
 from .path import Paths
 
 
@@ -33,6 +34,7 @@ class Config:
     workers: int = 0
     min_valid: float = 0.95
     keep: float = 0.8
+    training_universe: str = "kospi200"
     score_start: str | None = None
     score_end: str | None = None
     _base: Path = field(default_factory=Path.cwd, repr=False, compare=False)
@@ -57,6 +59,8 @@ class Config:
             raise ValueError("model must be cnn, cnn_mean, transformer or mfd")
         if self.device not in {"auto", "cpu", "mps", "cuda"}:
             raise ValueError("device must be auto, cpu, mps or cuda")
+        if self.training_universe not in {"kospi200", "kospi"}:
+            raise ValueError("training_universe must be kospi200 or kospi")
         if self.cnn_window not in {5, 20, 60}:
             raise ValueError("cnn_window must be 5, 20 or 60")
         for key in (
@@ -106,8 +110,12 @@ class Config:
     @property
     def tag(self) -> str:
         if self.model == "cnn_mean":
-            return f"cnn_mean_{self.horizon}"
-        return f"{self.backbone}_{self.window}_{self.horizon}"
+            base = f"cnn_mean_{self.horizon}"
+        else:
+            base = f"{self.backbone}_{self.window}_{self.horizon}"
+        if self.training_universe == "kospi200":
+            return base
+        return f"{base}_{self.training_universe}"
 
     def state(self) -> dict:
         return {k: v for k, v in asdict(self).items() if k != "_base"}
@@ -126,4 +134,4 @@ class Config:
         extra = raw.keys() - allowed
         if extra:
             raise ValueError(f"Unknown config keys: {sorted(extra)}")
-        return cls(**raw, _base=path.parent)
+        return cls(**raw, _base=config_base(path))

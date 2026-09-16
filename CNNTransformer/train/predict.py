@@ -1,9 +1,9 @@
 import numpy as np
 import pandas as pd
 import torch
-import time
 from torch.utils.data import DataLoader
 
+from ..core.progress import Progress
 from ..core.device import Device
 from ..transformer.groups import group_lists
 
@@ -29,9 +29,11 @@ class Scores:
             mask = torch.zeros(43, device=self.device)
             mask[start:stop] = 1
             masks[name] = mask
-        done, last_log = 0, time.monotonic()
         print(f"score samples={len(dataset):,} views={names}", flush=True)
-        with torch.inference_mode():
+        with (
+            Progress(total=len(dataset), desc=f"score views={','.join(names)}") as progress,
+            torch.inference_mode(),
+        ):
             for x, _ in DataLoader(dataset, batch_size=self.batch, num_workers=0):
                 x = x.to(self.device, dtype=torch.float32)
                 for name in names:
@@ -41,10 +43,7 @@ class Scores:
                         raise ValueError(f"Non-finite logits in {name} view")
                     probability = logits.softmax(dim=-1)[:, 1]
                     pieces[name].append(probability.cpu().numpy())
-                done += len(x)
-                if time.monotonic() - last_log >= 30 or done == len(dataset):
-                    print(f"score samples={done:,}/{len(dataset):,}", flush=True)
-                    last_log = time.monotonic()
+                progress.update(len(x))
         return {
             name: np.concatenate(items) if items else np.empty(0)
             for name, items in pieces.items()

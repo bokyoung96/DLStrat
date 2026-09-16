@@ -39,7 +39,7 @@ class SourceTests(unittest.TestCase):
                     "test_start": f"{year}-01-01",
                     "data_hashes": {"PRICE": "a" * 64},
                     "checkpoint_hash": "b" * 64,
-                    "training_label_policy": "complete_outcomes",
+                    "training_label_policy": "observed_outcomes",
                 }
             )
         )
@@ -61,6 +61,18 @@ class SourceTests(unittest.TestCase):
                     )
                 result = Source(BacktestConfig(model=model, _base=root)).load()
                 self.assertEqual(list(result.index.year), [2024, 2025])
+
+    def test_model_config_can_live_in_configs_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = Config(model="transformer", years=(2025,), _base=root)
+            folder = root / "configs"
+            folder.mkdir()
+            (folder / "transformer.json").write_text(json.dumps(cfg.state()))
+            frame = pd.DataFrame({"A": [0.3]}, index=pd.to_datetime(["2025-01-10"]))
+            self.save(cfg, 2025, frame)
+            result = Source(BacktestConfig(model="transformer", _base=root)).load()
+            pd.testing.assert_frame_equal(result, frame)
 
     def test_mean_selected_in_json_runs_backtest(self):
         with tempfile.TemporaryDirectory() as tmp:

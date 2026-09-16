@@ -10,16 +10,63 @@ import pandas as pd
 
 from ..core.conf import Config
 from ..core.path import Data
-from ..data.cache import Cache, stamp
+from ..data.cache import Cache, source_kinds, stamp
 from ..data.panel import Panel, Scaler
 from ..data.read import Market
 from ..data.set import Charts, Index, Windows
 from ..data.split import Fold
-from ..data.store import KINDS, _hash
+from ..data.store import _hash
 from ..mfd.score import MFD
 from ..transformer.groups import FEATURE_ORDER
 from .fit import Trainer, load
 from .predict import Scores
+
+
+def _format_training_summary(cfg, audit, checkpoint):
+    counts = audit["counts"]
+    excluded = audit["excluded_future_labels"]["counts"]
+    hashes = audit["data_hashes"]
+    source = audit["source"]
+    files = []
+    for kind in source_kinds(cfg):
+        name = kind.name
+        entry = source[name]
+        files.append(
+            "  "
+            f"{name}: bytes={entry['bytes']:,} "
+            f"sha256={hashes[name]}"
+        )
+    return "\n".join(
+        [
+            "training summary",
+            (
+                f"  model={cfg.model} tag={cfg.tag} year={audit['year']} "
+                f"device={cfg.device} training_universe={cfg.training_universe}"
+            ),
+            f"  source_data={cfg.paths.data}",
+            *files,
+            (
+                "  train: "
+                f"signals={audit['train_signal_start']}..{audit['train_signal_end']} "
+                f"labels_through={audit['train_label_end']} "
+                f"samples={counts['train']:,} "
+                f"excluded_missing_future_labels={excluded['train']:,}"
+            ),
+            (
+                "  validation: "
+                f"signals={audit['validation_signal_start']}.."
+                f"{audit['validation_signal_end']} "
+                f"labels_through={audit['validation_label_end']} "
+                f"samples={counts['validation']:,} "
+                f"excluded_missing_future_labels={excluded['validation']:,}"
+            ),
+            (
+                f"  training_label_policy={audit['training_label_policy']} "
+                f"total_excluded_missing_future_labels={excluded['total']:,}"
+            ),
+            f"  checkpoint={checkpoint}",
+        ]
+    )
 
 
 class Run:
@@ -54,7 +101,7 @@ class Run:
 
     def _cnn_labeled(self, cached):
         close = self._close(cached.dates, cached.assets).to_numpy(dtype=float)
-        self._check_labels(cached, close)
+        audit = self._check_labels(cached, close)
         future = cached.ends + self.cfg.horizon
         good = future < len(cached.dates)
         rows = np.flatnonzero(good)
@@ -72,10 +119,11 @@ class Run:
             (target > base).astype(np.int64),
             missing_labels,
         )
-        return idx, rows
+        return idx, rows, audit
 
     def _check_labels(self, candidates, close):
-        """Do not silently censor missing training/validation outcome prices."""
+        """Report samples excluded because their future outcome price is unavailable."""
+        audit = {}
         known_date = candidates.ends + self.cfg.horizon < len(candidates.dates)
         ends = candidates.ends[known_date]
         cols = candidates.cols[known_date]
@@ -84,26 +132,45 @@ class Run:
         for year in self.cfg.years:
             fold = Fold(year, self.cfg.train_years, self.cfg.validation)
             train, valid, _ = fold.masks(candidates.dates, ends, self.cfg.horizon)
-            count = int((missing & (train | valid)).sum())
-            if count:
-                raise ValueError(
-                    f"Fold {year}: {count} missing future label prices; resolve terminal prices before training, cannot censor survivors"
-                )
+            record = {}
+            for name, mask in (("train", train), ("validation", valid)):
+                selected = np.flatnonzero(missing & mask)
+                record[name] = [
+                    {
+                        "asset": str(candidates.assets[cols[i]]),
+                        "signal_date": str(candidates.dates[ends[i]].date()),
+                        "label_date": str(
+                            candidates.dates[ends[i] + self.cfg.horizon].date()
+                        ),
+                        "reason": "missing_future_price",
+                    }
+                    for i in selected
+                ]
+            record["counts"] = {
+                "train": len(record["train"]),
+                "validation": len(record["validation"]),
+            }
+            record["counts"]["total"] = (
+                record["counts"]["train"] + record["counts"]["validation"]
+            )
+            audit[year] = record
+        return audit
 
     def train(self):
         if self.cfg.model == "mfd":
             raise ValueError(
                 "MFD shares Transformer checkpoints. Train --model transformer, then score --model mfd."
             )
-        source_hashes = {kind.name: _hash(self.cfg.paths.file(kind)) for kind in KINDS}
+        kinds = source_kinds(self.cfg)
+        source_hashes = {kind.name: _hash(self.cfg.paths.file(kind)) for kind in kinds}
         if self.cfg.backbone == "cnn":
             images, cached = Cache(self.cfg).load()
-            index, rows = self._cnn_labeled(cached)
+            index, rows, label_audit = self._cnn_labeled(cached)
             panel = None
         else:
-            panel = self.market.panel()
+            panel = self.market.panel(self.cfg.training_universe)
             close = self._close(panel.dates, panel.assets)
-            universe = self.market.frame(Data.UNIVERSE)
+            universe = self.market.universe(self.cfg.training_universe)
             candidates = Index.make(
                 close,
                 universe,
@@ -113,7 +180,7 @@ class Run:
                 labeled=False,
                 min_valid=self.cfg.min_valid,
             )
-            self._check_labels(candidates, close.to_numpy(dtype=float))
+            label_audit = self._check_labels(candidates, close.to_numpy(dtype=float))
             index = Index.make(
                 close,
                 universe,
@@ -138,11 +205,13 @@ class Run:
                     set(index.assets[index.cols[train_mask]].tolist())
                 ),
                 "features": list(FEATURE_ORDER) if panel is not None else [],
-                "source": stamp(self.cfg.paths),
+                "source": stamp(self.cfg.paths, kinds),
                 "data_hashes": source_hashes,
+                "training_universe": self.cfg.training_universe,
                 "label": "close[t+horizon] > close[t]",
-                "training_label_policy": "complete_outcomes",
+                "training_label_policy": "observed_outcomes",
                 "missing_future_labels_all_dates": index.missing_labels,
+                "excluded_future_labels": label_audit[year],
                 "train_start": str(start.date()),
                 "validation_start": str(cut.date()),
                 "test_start": str(test_start.date()),
@@ -168,6 +237,10 @@ class Run:
                     "train": int(train_mask.sum()),
                     "validation": int(valid_mask.sum()),
                     "test_labeled": int(test_mask.sum()),
+                    "train_label_excluded": label_audit[year]["counts"]["train"],
+                    "validation_label_excluded": label_audit[year]["counts"][
+                        "validation"
+                    ],
                 },
             }
             if not (
@@ -190,7 +263,7 @@ class Run:
                 for k, v in metadata.items()
                 if k not in {"scaler", "assets", "features", "seen_assets"}
             }
-            print(json.dumps(audit), flush=True)
+            print(_format_training_summary(self.cfg, audit, checkpoint), flush=True)
             if checkpoint.exists():
                 raise FileExistsError(
                     f"Checkpoint exists: {checkpoint}. Choose another output folder."
@@ -202,7 +275,7 @@ class Run:
                 staged = Path(temporary) / "model.pt"
                 Trainer(self.cfg).fit(train, valid, staged, metadata)
                 if source_hashes != {
-                    kind.name: _hash(self.cfg.paths.file(kind)) for kind in KINDS
+                    kind.name: _hash(self.cfg.paths.file(kind)) for kind in kinds
                 }:
                     raise ValueError("Training data changed; no checkpoint published")
                 if checkpoint.exists():
@@ -219,18 +292,20 @@ class Run:
 
     def score(self, year, *, latest=False):
         checkpoint = self.root / str(year) / "model.pt"
-        source_hashes = {kind.name: _hash(self.cfg.paths.file(kind)) for kind in KINDS}
+        kinds = source_kinds(self.cfg)
+        source_hashes = {kind.name: _hash(self.cfg.paths.file(kind)) for kind in kinds}
         checkpoint_hash = _hash(checkpoint)
         model, info = load(checkpoint, self.cfg.device)
-        if info.get("training_label_policy") != "complete_outcomes":
+        if info.get("training_label_policy") != "observed_outcomes":
             raise ValueError(
-                "Checkpoint predates complete-outcome validation; retrain before scoring"
+                "Checkpoint predates observed-outcome label policy; retrain before scoring"
             )
         saved = Config.from_checkpoint(info["config"])
         if (
             saved.backbone != self.cfg.backbone
             or saved.window != self.cfg.window
             or saved.horizon != self.cfg.horizon
+            or saved.training_universe != self.cfg.training_universe
         ):
             raise ValueError("Checkpoint and requested experiment differ")
         cfg = replace(
@@ -251,7 +326,7 @@ class Run:
             selected = index.select(select)
             dataset = Charts(images, np.flatnonzero(select), selected.labels)
         else:
-            panel = self.market.panel()
+            panel = self.market.panel(cfg.training_universe)
             positions = {asset: i for i, asset in enumerate(panel.assets)}
             missing = set(info["assets"]) - positions.keys()
             if missing:
@@ -268,7 +343,7 @@ class Run:
             )
             index = Index.make(
                 self._close(panel.dates, panel.assets),
-                self.market.frame(Data.UNIVERSE),
+                self.market.universe(cfg.training_universe),
                 panel.valid,
                 cfg.lookback,
                 cfg.horizon,
@@ -290,7 +365,9 @@ class Run:
         frames = {name: Scores.frame(selected, value) for name, value in values.items()}
         if cfg.model == "mfd":
             frames.update(
-                MFD(keep=cfg.keep).compute(frames, self.market.frame(Data.UNIVERSE))
+                MFD(keep=cfg.keep).compute(
+                    frames, self.market.universe(cfg.training_universe)
+                )
             )
         name = f"mfd_{cfg.keep:g}" if cfg.model == "mfd" else cfg.model
         root = self.root / str(year) / ("latest" if latest else "scores")
@@ -302,7 +379,7 @@ class Run:
                 f"Scores already exist: {root}. Choose a new output folder to replace a run."
             )
         if source_hashes != {
-            kind.name: _hash(cfg.paths.file(kind)) for kind in KINDS
+            kind.name: _hash(cfg.paths.file(kind)) for kind in kinds
         } or checkpoint_hash != _hash(checkpoint):
             raise ValueError(
                 "Source data or checkpoint changed during scoring; no scores published"
@@ -314,6 +391,7 @@ class Run:
             "horizon": cfg.horizon,
             "test_start": info["test_start"],
             "training_label_policy": info["training_label_policy"],
+            "training_universe": cfg.training_universe,
             "data_hashes": source_hashes,
             "checkpoint_hash": checkpoint_hash,
             "checkpoint": str(checkpoint.resolve()),
@@ -321,7 +399,7 @@ class Run:
             "last_signal": str(selected.dates[selected.ends].max().date()),
             "samples": len(selected),
             "keep": cfg.keep if cfg.model == "mfd" else None,
-            "source_changed": stamp(cfg.paths) != info["source"],
+            "source_changed": stamp(cfg.paths, kinds) != info["source"],
             "score_start": self.cfg.score_start,
             "score_end": self.cfg.score_end,
             "normalization": "saved checkpoint statistics; never refitted",

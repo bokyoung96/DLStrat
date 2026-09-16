@@ -17,15 +17,43 @@ class CoreTest(unittest.TestCase):
             path.write_text(json.dumps({"data": "./input", "out": "./out"}))
             cfg = Config.load(path)
             self.assertEqual(
-                cfg.paths.file(Data.PRICE), Path(tmp) / "input" / "price.parquet"
+                cfg.paths.file(Data.PRICE), Path(tmp).resolve() / "input" / "price.parquet"
             )
+
+    def test_packaged_configs_keep_project_root_paths_and_state(self):
+        from stock.core.conf import Config
+
+        root = Path(__file__).resolve().parents[1]
+        for name in ("config", "cnn", "cnn_mean", "transformer", "mfd"):
+            cfg = Config.load(root / "configs" / f"{name}.json")
+            self.assertEqual(cfg.paths.data, root / "input" / "data")
+            self.assertEqual(cfg.paths.out, root / "out")
+            self.assertEqual(cfg.training_universe, "kospi")
+            self.assertTrue(cfg.tag.endswith("_kospi"))
+            self.assertNotIn("_base", cfg.state())
 
     def test_config_rejects_invalid_model_and_window(self):
         from stock.core.conf import Config
 
-        for values in ({"model": "fusion"}, {"cnn_window": 7}, {"horizon": 0}):
+        for values in (
+            {"model": "fusion"},
+            {"cnn_window": 7},
+            {"horizon": 0},
+            {"training_universe": "kosdaq"},
+        ):
             with self.assertRaises(ValueError):
                 Config(**values)
+
+    def test_training_universe_defaults_to_legacy_k200_tag(self):
+        from stock.core.conf import Config
+
+        cfg = Config(model="cnn", cnn_window=20, horizon=20)
+        self.assertEqual(cfg.training_universe, "kospi200")
+        self.assertEqual(cfg.tag, "cnn_20_20")
+        self.assertEqual(
+            Config(model="cnn", cnn_window=20, horizon=20, training_universe="kospi").tag,
+            "cnn_20_20_kospi",
+        )
 
     def test_old_checkpoint_cost_fields_are_ignored_only_for_checkpoints(self):
         from stock.core.conf import Config

@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date
 from pathlib import Path
 
+from ..core.config_path import config_base
 from ..core.path import Paths
 
 
@@ -14,6 +15,8 @@ class BacktestConfig:
     out: str = "out"
     scores: str | None = None
     model: str = "transformer"
+    universe: str = "kospi200"
+    execution: str = "strict"
     start: str | None = None
     end: str | None = None
     rebalance: str = "month_end"
@@ -25,6 +28,10 @@ class BacktestConfig:
     _base: Path = field(default_factory=Path.cwd, repr=False, compare=False)
 
     def __post_init__(self):
+        if self.universe not in ("kospi200", "kospi", "all"):
+            raise ValueError("backtest universe must be kospi200, kospi or all")
+        if self.execution not in ("strict", "actual"):
+            raise ValueError("execution must be strict or actual")
         if (
             isinstance(self.initial_cash, bool)
             or not isinstance(self.initial_cash, (int, float))
@@ -108,4 +115,4 @@ class BacktestConfig:
         extra = raw.keys() - allowed
         if extra:
             raise ValueError(f"Unknown backtest config keys: {sorted(extra)}")
-        return cls(**raw, _base=path.parent)
+        return cls(**raw, _base=config_base(path))

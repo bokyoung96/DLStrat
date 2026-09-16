@@ -13,6 +13,19 @@ from stock.core.conf import Config
 
 
 class MeanTests(unittest.TestCase):
+    def test_provenance_rejects_other_training_label_policies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "full.parquet"
+            frame = self.frames()[20]
+            for policy in (None, "complete_outcomes", "unknown"):
+                with self.subTest(policy=policy):
+                    self.manifest(path, 20, training_label_policy=policy)
+                    with self.assertRaisesRegex(ValueError, "training label policy"):
+                        Mean.provenance(path, frame, "cnn", window=20, horizon=20)
+            self.manifest(path, 20)
+            info = Mean.provenance(path, frame, "cnn", window=20, horizon=20)
+            self.assertEqual(info["training_label_policy"], "observed_outcomes")
+
     def manifest(self, path, window, **changes):
         info = {
             "schema": 2,
@@ -22,7 +35,7 @@ class MeanTests(unittest.TestCase):
             "test_start": "2025-01-01",
             "data_hashes": {"PRICE": "a" * 64},
             "checkpoint_hash": "b" * 64,
-            "training_label_policy": "complete_outcomes",
+            "training_label_policy": "observed_outcomes",
         }
         path.with_name("info.json").write_text(json.dumps({**info, **changes}))
 

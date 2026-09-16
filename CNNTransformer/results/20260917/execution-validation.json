@@ -1,0 +1,58 @@
+[
+  {
+    "model": "cnn",
+    "trades": 28439,
+    "days": 1616,
+    "membership_checked": true,
+    "tradability_checked": true,
+    "nonnegative_cash_checked": true,
+    "daily_nav_reconciled": true,
+    "events": {
+      "valuation_stale": 1819,
+      "exit_deferred": 25,
+      "terminal_unresolved": 5
+    }
+  },
+  {
+    "model": "cnn_mean",
+    "trades": 28319,
+    "days": 1616,
+    "membership_checked": true,
+    "tradability_checked": true,
+    "nonnegative_cash_checked": true,
+    "daily_nav_reconciled": true,
+    "events": {
+      "valuation_stale": 1819,
+      "exit_deferred": 25,
+      "terminal_unresolved": 5
+    }
+  },
+  {
+    "model": "transformer",
+    "trades": 27142,
+    "days": 1616,
+    "membership_checked": true,
+    "tradability_checked": true,
+    "nonnegative_cash_checked": true,
+    "daily_nav_reconciled": true,
+    "events": {
+      "valuation_stale": 1819,
+      "exit_deferred": 23,
+      "terminal_unresolved": 4
+    }
+  },
+  {
+    "model": "mfd",
+    "trades": 21644,
+    "days": 1616,
+    "membership_checked": true,
+    "tradability_checked": true,
+    "nonnegative_cash_checked": true,
+    "daily_nav_reconciled": true,
+    "events": {
+      "valuation_stale": 1819,
+      "exit_deferred": 19,
+      "terminal_unresolved": 4
+    }
+  }
+]

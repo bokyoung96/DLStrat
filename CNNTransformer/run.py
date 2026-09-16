@@ -10,6 +10,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from stock.core.conf import Config
+from stock.core.config_path import config_base, default_config
 
 
 def main(argv=None):
@@ -68,7 +69,7 @@ def main(argv=None):
         if args.year is not None and args.years is not None:
             parser.error("--year and --years are mutually exclusive")
         root = (
-            args.config.resolve().parent
+            config_base(args.config)
             if args.config
             else Path(__file__).resolve().parent
         )
@@ -91,8 +92,8 @@ def main(argv=None):
             print(f"Error: {exc}", file=sys.stderr)
             return 1
         return 0
-    args.config = args.config or Path(__file__).with_name(
-        "backtest.json" if args.command == "backtest" else "config.json"
+    args.config = args.config or default_config(
+        __file__, "backtest.json" if args.command == "backtest" else "config.json"
     )
     if args.command == "backtest":
         from stock.backtest.conf import BacktestConfig
@@ -116,7 +117,7 @@ def main(argv=None):
         from stock.data.layout import Layout
         from stock.data.update import Refresh
 
-        root = args.config.resolve().parent / "input"
+        root = config_base(args.config) / "input"
         job = Refresh(args.source or root / "raw")
         target = job.build(root / "old", current=root / "data")
         target = Layout(root).publish(target)

@@ -7,6 +7,7 @@ import pandas as pd
 from pandas.api.types import is_complex_dtype, is_numeric_dtype
 
 from ..cnn.mean import Mean
+from ..core.config_path import config_path
 from ..core.conf import Config
 
 
@@ -16,6 +17,7 @@ class Source:
         self.files: dict[str, str] = {}
         self.data_hashes: dict[str, str] | None = None
         self.horizon: int | None = None
+        self.training_universe = None
 
     def read(self, path, model, *, window=None, horizon=None):
         if not path.is_file():
@@ -31,6 +33,12 @@ class Source:
             raise ValueError("Saved scores use different data snapshots")
         if self.horizon is not None and info["horizon"] != self.horizon:
             raise ValueError("Saved scores use different horizons")
+        training_universe = info.get("training_universe", "kospi200")
+        if training_universe not in ("kospi", "kospi200"):
+            raise ValueError("Unknown score training universe")
+        if self.training_universe is not None and self.training_universe != training_universe:
+            raise ValueError("Saved scores use different training universes")
+        self.training_universe = training_universe
         self.data_hashes = info["data_hashes"]
         self.horizon = info["horizon"]
         if (
@@ -62,6 +70,7 @@ class Source:
         self.files = {}
         self.data_hashes = None
         self.horizon = None
+        self.training_universe = None
         if isinstance(override, (list, tuple)):
             if not override:
                 raise ValueError("No yearly score files")
@@ -85,7 +94,7 @@ class Source:
             return combined
         if override is not None or self.cfg.scores is not None:
             return self.read(self.cfg.score_path(override), self.cfg.model)
-        path = self.cfg._base / f"{self.cfg.model}.json"
+        path = config_path(self.cfg._base, f"{self.cfg.model}.json")
         model_cfg = Config.load(path)
         if model_cfg.model != self.cfg.model:
             raise ValueError(f"Model setting does not match {self.cfg.model}: {path}")

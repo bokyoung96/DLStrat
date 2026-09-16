@@ -71,3 +71,30 @@ class BacktestJobTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "complete|period|eligible"):
                 Job(cfg).run()
             self.assertFalse((root / "out").exists())
+
+    def test_actual_execution_saves_pending_holdings_without_fake_sale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dates = self.fixture(root)
+            price_path = root / "input/price.parquet"
+            price = pd.read_parquet(price_path)
+            price.loc[dates[4]:, "('vol', 'A0')"] = 0.0
+            price.to_parquet(price_path)
+            scores = pd.read_parquet(root / "scores.parquet")
+            score_info(root / "scores.parquet", scores, root / "input")
+            cfg = BacktestConfig(
+                data="input", out="out", scores="scores.parquet",
+                execution="actual", universe="kospi200",
+                start=str(dates[0].date()), end=str(dates[9].date()),
+                rebalance="trading_days", step=4, lag=0, _base=root,
+            )
+            path = Job(cfg).run()
+            info = json.loads((path / "info.json").read_text())
+            self.assertEqual(info["universe"], "kospi200")
+            self.assertEqual(info["execution"], "actual")
+            self.assertEqual(info["result_status"], "provisional_unsettled_positions")
+            self.assertGreater(info["open_positions"], 0)
+            trades = pd.read_csv(path / "trades.csv")
+            self.assertFalse(((trades.asset == "A0") & (trades.side == "sell")).any())
+            self.assertTrue((path / "events.csv").exists())
+            self.assertTrue((path / "open_positions.csv").exists())

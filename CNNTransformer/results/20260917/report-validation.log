@@ -1,0 +1,59 @@
+[
+  {
+    "model": "cnn",
+    "total_return": 1.824602983921428,
+    "cagr": 0.1708894373586498,
+    "sharpe": 0.777915161920807,
+    "max_drawdown": -0.4057263873557918,
+    "final_nav": 2824602.9839214277,
+    "q1_return": 1.353500716383491,
+    "spread_pp": 47.110226753793704,
+    "open_positions": 5,
+    "periods": 79,
+    "first_signal": "2020-01-31",
+    "last_valuation": "2026-08-31"
+  },
+  {
+    "model": "cnn_mean",
+    "total_return": 2.069833721585987,
+    "cagr": 0.1857945297120979,
+    "sharpe": 0.8174077504302069,
+    "max_drawdown": -0.4377923554605836,
+    "final_nav": 3069833.7215859876,
+    "q1_return": 0.9836360152925164,
+    "spread_pp": 108.61977062934707,
+    "open_positions": 5,
+    "periods": 79,
+    "first_signal": "2020-01-31",
+    "last_valuation": "2026-08-31"
+  },
+  {
+    "model": "transformer",
+    "total_return": 0.904200455566616,
+    "cagr": 0.1028030060843219,
+    "sharpe": 0.5320922517084098,
+    "max_drawdown": -0.4198960852635504,
+    "final_nav": 1904200.455566616,
+    "q1_return": 1.8530803104174112,
+    "spread_pp": -94.88798548507951,
+    "open_positions": 4,
+    "periods": 79,
+    "first_signal": "2020-01-31",
+    "last_valuation": "2026-08-31"
+  },
+  {
+    "model": "mfd",
+    "total_return": 0.7788227883468921,
+    "cagr": 0.0914497064044381,
+    "sharpe": 0.4869013524892702,
+    "max_drawdown": -0.4267837265359874,
+    "final_nav": 1778822.7883468922,
+    "q1_return": 1.621928955667852,
+    "spread_pp": -84.310616732096,
+    "open_positions": 4,
+    "periods": 79,
+    "first_signal": "2020-01-31",
+    "last_valuation": "2026-08-31"
+  }
+]
+validated [{'model': 'cnn', 'trades': 28439, 'days': 1616, 'membership_checked': True, 'tradability_checked': True, 'nonnegative_cash_checked': True, 'daily_nav_reconciled': True, 'events': {'valuation_stale': 1819, 'exit_deferred': 25, 'terminal_unresolved': 5}}, {'model': 'cnn_mean', 'trades': 28319, 'days': 1616, 'membership_checked': True, 'tradability_checked': True, 'nonnegative_cash_checked': True, 'daily_nav_reconciled': True, 'events': {'valuation_stale': 1819, 'exit_deferred': 25, 'terminal_unresolved': 5}}, {'model': 'transformer', 'trades': 27142, 'days': 1616, 'membership_checked': True, 'tradability_checked': True, 'nonnegative_cash_checked': True, 'daily_nav_reconciled': True, 'events': {'valuation_stale': 1819, 'exit_deferred': 23, 'terminal_unresolved': 4}}, {'model': 'mfd', 'trades': 21644, 'days': 1616, 'membership_checked': True, 'tradability_checked': True, 'nonnegative_cash_checked': True, 'daily_nav_reconciled': True, 'events': {'valuation_stale': 1819, 'exit_deferred': 19, 'terminal_unresolved': 4}}]

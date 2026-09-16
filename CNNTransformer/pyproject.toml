@@ -13,6 +13,7 @@ dependencies = [
     "pyarrow==20.0.0",
     "Pillow==11.2.1",
     "torch==2.7.1",
+    "tqdm==4.70.1",
 ]
 
 [project.scripts]
@@ -29,4 +30,4 @@ packages = ["stock", "stock.core", "stock.data", "stock.cnn", "stock.transformer
 package-dir = {stock = "."}
 
 [tool.setuptools.package-data]
-stock = ["config.json", "cnn.json", "cnn_mean.json", "transformer.json", "mfd.json", "backtest.json"]
+stock = ["configs/*.json"]

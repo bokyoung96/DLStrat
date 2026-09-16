@@ -8,7 +8,7 @@ from ..data.read import Market
 
 
 class Selection:
-    """Apply daily K200, optional KS market and optional normal-trade status.
+    """Apply configured signal-date membership and normal-trade status.
 
     Status recognizes the source's exact Korean values 정상 / 거래정지 only.
     Unknown/missing metadata for an otherwise eligible score is an error.
@@ -17,7 +17,10 @@ class Selection:
     Optional metadata absent from an older snapshot imposes no extra filter.
     """
 
-    def __init__(self, paths):
+    def __init__(self, paths, universe="kospi200"):
+        if universe not in ("kospi200", "kospi", "all"):
+            raise ValueError("backtest universe must be kospi200, kospi or all")
+        self.universe = universe
         self.paths = paths
         self.market = Market(paths)
 
@@ -47,12 +50,16 @@ class Selection:
                 index=scores.index, columns=scores.columns
             )
 
-        membership = aligned(Data.UNIVERSE)
-        self._validate(
-            membership, candidates, membership.isin([True, False, 0, 1]), "universe"
-        )
-        selected = candidates & membership.eq(1)
-        if self.paths.file(Data.MARKET).exists():
+        selected = candidates.copy()
+        if self.universe == "kospi200":
+            membership = aligned(Data.UNIVERSE)
+            self._validate(
+                membership, candidates, membership.isin([True, False, 0, 1]), "universe"
+            )
+            selected &= membership.eq(1)
+        if self.universe == "kospi" and not self.paths.file(Data.MARKET).exists():
+            raise ValueError("kospi selection requires market.parquet")
+        if self.universe != "all" and self.paths.file(Data.MARKET).exists():
             market = aligned(Data.MARKET)
             self._validate(market, selected, market.notna() & market.ne(""), "market")
             selected &= market.eq("KS")

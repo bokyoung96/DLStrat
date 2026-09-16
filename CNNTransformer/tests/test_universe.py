@@ -24,6 +24,26 @@ class SelectionTests(unittest.TestCase):
     def save(self, name, frame):
         frame.to_parquet(self.paths.data / name)
 
+    def test_universe_option_controls_membership_filter(self):
+        market = pd.DataFrame("KS", index=self.dates, columns=self.scores.columns)
+        market.iloc[1, 1] = "KQ"
+        self.save("market.parquet", market)
+        pd.testing.assert_frame_equal(
+            Selection(self.paths, "kospi").apply(self.scores),
+            self.scores.where(market.eq("KS")),
+        )
+        pd.testing.assert_frame_equal(
+            Selection(self.paths, "all").apply(self.scores), self.scores,
+        )
+        pd.testing.assert_frame_equal(
+            Selection(self.paths, "kospi200").apply(self.scores),
+            self.scores.where(self.universe.eq(1) & market.eq("KS")),
+        )
+
+    def test_kospi_requires_market_metadata(self):
+        with self.assertRaisesRegex(ValueError, "market.parquet"):
+            Selection(self.paths, "kospi").apply(self.scores)
+
     def test_optional_metadata_absent_preserves_daily_k200_selection(self):
         result = Selection(self.paths).apply(self.scores)
         pd.testing.assert_frame_equal(

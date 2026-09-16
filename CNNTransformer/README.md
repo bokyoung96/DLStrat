@@ -17,7 +17,28 @@ uv run --locked stock pipeline
 
 Python 3.11과 패키지 버전은 `.python-version`, `pyproject.toml`, `uv.lock`으로 고정합니다.
 기본 장치는 `auto`이며 사용 가능한 MPS → CUDA → CPU 순서로 선택합니다.
-Apple Silicon Mac에서는 ARM64 환경을 사용합니다. Mac의 실제 MPS 학습 속도는 아직 측정하지 않았습니다.
+Apple Silicon Mac에서는 ARM64 환경을 사용합니다. CNN·Transformer는 MPS에서
+배치 64의 1 epoch 합성 데이터 학습·검증·체크포인트 재로딩·추론을 검증했습니다.
+전체 데이터 학습 시간은 아직 측정하지 않았습니다.
+
+Windows 가상환경이 이미 복사되어 있다면 먼저 `.venv`를 `.venv-windows-backup`으로
+이동해 보관한 뒤 `uv sync --locked`로 Mac용 `.venv`를 만듭니다.
+이 저장소에서는 `CNNTransformer` 폴더에서 아래 명령을 실행합니다.
+
+```bash
+# MPS 학습·저장·재로딩 검증 (실험 결과 대신 임시 폴더 사용)
+uv run --locked python -m unittest tests.test_mps
+# CNN → Transformer 학습, 점수 생성, 백테스트 (2020~2026)
+uv run --locked stock pipeline --models cnn,transformer --device mps
+```
+
+MPS가 없는 환경에서는 MPS 테스트가 건너뛰어집니다. 실제 실행의 `--device mps`는
+MPS를 사용할 수 없으면 오류로 중단합니다.
+
+학습 시작 로그는 모델·평가연도·입력 데이터·학습/검증 기간·제외 표본 수를 줄별로 표시합니다.
+학습·검증·점수 생성은 `tqdm`으로 처리량, 진행률, 경과 시간, 예상 잔여 시간을 표시하며,
+학습·검증에는 평균 loss도 표시합니다. 백그라운드 로그에서는 시작·완료 및 약 10초마다
+진행률을 새 줄에 기록하므로 `tail -F`로 읽을 수 있습니다.
 
 실행하면 먼저 데이터 무결성을 확인하고 아래 메뉴를 표시합니다.
 
@@ -97,6 +118,14 @@ flowchart TD
 각 개발 구간의 앞 80%는 학습, 뒤 20%는 검증에 사용합니다.
 대략 5.6년/1.4년이지만 정확한 경계는 해당 구간의 거래일 수로 정합니다.
 미래 수익률 라벨이 분할 경계를 넘는 표본은 제외합니다.
+
+학습·검증에서는 `close[t+horizon]`이 결측·무한대·음수인 표본을 제외합니다.
+관측된 0원은 손실 정답으로 유지하며, 결측 가격을 0원이나 직전 가격으로 채우지 않습니다.
+연도별 `audit.json`에 제외 건수와 종목·신호일·정답일을 기록합니다.
+이 탐색용 정책은 `observed_outcomes`로 체크포인트와 점수에 표시하며,
+이전 `complete_outcomes` 산출물과 혼합하지 않습니다. 정답이 관측된 표본만 학습하므로
+상장폐지 등 불리한 사례가 덜 반영될 수 있습니다.
+예측 표본은 미래 정답 가격으로 걸러내지 않으며, 백테스트의 보유 종목 가격·체결 검사는 유지합니다.
 
 ### Epoch: 같은 모델이 학습 데이터를 한 바퀴 보는 것
 
@@ -241,13 +270,15 @@ uv run --locked stock pipeline --refresh --models transformer
 
 ## 6. 백테스트는 어떻게 진행되나?
 
-설정은 모델 JSON과 분리된 `backtest.json`에 있습니다.
+설정은 모델 JSON과 분리된 `configs/backtest.json`에 있습니다.
 
 | 설정 | 기본값 | 의미 |
 |---|---|---|
+| `universe` | kospi200 | kospi200 / kospi / all 중 신규 매수 후보 선택 |
+| `execution` | actual | 거래정지 보유분 유지; strict는 기존 오류 중단 방식 |
 | `rebalance` | month_end | 실제 마지막 거래일 기준 월말 리밸런싱 |
-| `lag` | 1 | 신호일 다음 거래일 종가 진입 |
-| `start` | null | JSON 자체의 시작 제한 없음 |
+| `lag` | 0 | 현재 설정은 신호일 종가 체결 가정; 1이면 다음 거래일 종가 |
+| `start` | 2020-01-01 | 평가 시작일 |
 | `end` | 2026-08-31 | 평가·청산 종료일 |
 | `buy_bps / sell_bps` | 0 / 0 | 매수·매도 비용, 1bp=0.01% |
 | `initial_cash` | 1,000,000 | Q 포트폴리오별 초기 자금 |
@@ -256,10 +287,17 @@ uv run --locked stock pipeline --refresh --models transformer
 `--year 2020`이라면 2026년까지 현금 평가가 늘어나지 않도록 2020년 안으로 제한합니다.
 `score_end=2026-07-31`은 모델 점수 생성 종료일입니다. 8월 데이터는 마지막 신호의 청산 평가에 씁니다.
 
-신호일의 KOSPI200·KS 시장·정상 거래상태를 적용한 뒤 상승 확률로 5분위 포트폴리오를 만듭니다.
+학습 대상은 모델 JSON의 `training_universe` (`kospi` 또는 `kospi200`), 백테스트 대상은
+`backtest.json`의 `universe` (`kospi200`, `kospi`, `all`)로 독립적으로 선택합니다.
+현재 모델 JSON은 `kospi`, 백테스트 JSON은 `kospi200`입니다.
+학습 범위를 바꾸면 새 모델 학습과 점수 생성이 필요하며, 기존 모델을 자동 변환하지 않습니다.
+`all`은 저장된 점수가 있는 종목에 대해 지수·시장 필터를 끄는 옵션이지, 없는 점수를 생성하는 옵션이 아닙니다.
+`kospi`는 당일 시장 구분 `KS`, `kospi200`은 당일 편입 여부를 사용합니다.
+현재 구성종목을 과거에 소급 적용하지 않습니다. 정상 거래상태도 신호일 기준으로 적용한 뒤
+상승 확률로 5분위 포트폴리오를 만듭니다.
 Q1이 가장 낮은 점수, Q5가 가장 높은 점수이며 각 분위 안에서 동일 금액으로 투자합니다.
 
-월말 신호 다음 거래일 종가에 진입하고 다음 월말에 청산합니다.
+월말 신호에서 `lag`만큼 뒤의 거래일 종가에 진입하고 다음 월말에 매도를 시도합니다.
 기본 lag=1에서는 청산부터 다음 진입까지 현금 구간이 있습니다.
 수량은 진입 시 정한 소수 수량을 보유기간 동안 고정하고, 일별 자산은 `현금 + Σ(가격 × 수량)`으로 계산합니다.
 수정가격 기준 수량이며 실제 정수 주식 주문이나 호가·시장충격을 구현한 것은 아닙니다.
@@ -269,9 +307,17 @@ Q1이 가장 낮은 점수, Q5가 가장 높은 점수이며 각 분위 안에�
 주간은 `week_end`, 고정 거래일 간격은 `trading_days`와 `step`을 설정합니다.
 `step`은 month_end/week_end에서는 사용하지 않습니다.
 
-Transformer/MFD는 기본적으로 최근 60일 중 최소 57일의 편입 이력을 요구합니다.
+Transformer/MFD는 기본적으로 최근 60일 중 최소 57일의 선택한 학습 대상 이력을 요구합니다.
 CNN과 대상 종목 수가 다를 수 있습니다. 학습 때 보지 못한 종목도 점수 대상에서 제외됩니다.
-보유 종목의 진입·청산 가격이나 거래량에 문제가 있으면 미래 정보를 보고 종목을 빼지 않고 오류로 중단합니다.
+`execution=actual`에서는 매도일 거래량·가격·거래상태가 체결 조건을 만족하지 않으면
+보유 수량을 유지하고 이후 거래일마다 매도를 재시도합니다. 묶인 자금은 새 매수에 사용할 수 없습니다.
+진입 시 체결할 수 없는 종목의 배정액은 현금으로 남기며, 다른 종목에 재배분하지 않습니다.
+일별 평가가격이 없으면 마지막 관측 가격을 유지하고 오래된 평가값이라는 기록을 남깁니다.
+종료일에도 팔 수 없는 보유분은 `open_positions.csv`에 남기고 `info.json`을 미정산 상태로 표시합니다.
+합병 대가·분할 신주·상장폐지 정산액을 데이터 없이 만들어내지 않습니다. 해당 기업행사 정산을 반영하기
+전의 결과는 잠정 평가이며 확정 실현수익률이 아닙니다.
+`events.csv`에 체결 불가·평가 결측 이벤트를 저장합니다.
+`execution=strict`는 기존처럼 진입·청산 가격/거래량 문제가 있으면 중단합니다.
 
 ## 7. 설정 파일과 코드 구조
 
@@ -279,10 +325,10 @@ CNN과 대상 종목 수가 다를 수 있습니다. 학습 때 보지 못한 �
 |---|---|
 | `run.py` | 명령행 인자와 실행 명령 배분 |
 | `pipeline.py` | 검증·모델 선택·단계 순서·완료 기록·재개 |
-| `config.json` | 공통 데이터 설정, 기존 단일 명령 기본값 |
-| `cnn.json / cnn_mean.json` | 단일 CNN / 세 CNN 평균 설정 |
-| `transformer.json / mfd.json` | Transformer / MFD 설정 |
-| `backtest.json` | 평가 날짜·리밸런싱·비용·자금 |
+| `configs/config.json` | 공통 데이터 설정, 기존 단일 명령 기본값 |
+| `configs/cnn.json / configs/cnn_mean.json` | 단일 CNN / 세 CNN 평균 설정 |
+| `configs/transformer.json / configs/mfd.json` | Transformer / MFD 설정 |
+| `configs/backtest.json` | 평가 날짜·리밸런싱·비용·자금 |
 | `core/` | Config·Data enum·Paths·Device·로그 |
 | `data/` | Raw·Refresh·Features·Market·Cache·Fold·Scaler |
 | `cnn/` | CNN 네트워크·이미지 렌더러·확률 평균 |
@@ -295,21 +341,22 @@ CNN과 대상 종목 수가 다를 수 있습니다. 학습 때 보지 못한 �
 모델 공통 기본값은 `batch=64`, `epochs=10`, `patience=3`, `lr=0.0001`,
 `validation=0.2`, `workers=0`입니다.
 Mac/Windows의 메모리 복제를 피하려고 workers는 0만 지원합니다.
-설정의 상대 경로는 JSON 파일 위치 기준입니다.
+`configs/`의 기본 설정 파일은 프로젝트 루트 기준으로 `input/data`와 `out`을 해석합니다.
+그 밖의 사용자 지정 JSON은 JSON 파일 위치 기준으로 상대 경로를 해석합니다.
 공유 모델의 학습 조건을 변경할 때는 함께 실행하는 JSON도 일치시켜야 합니다.
 
 단일 단계 명령도 사용할 수 있습니다. 이때 모델별 JSON을 명시하면 설정 혼동을 줄일 수 있습니다.
 
 ```bash
 uv run --locked stock inspect
-uv run --locked stock images --config cnn_mean.json
-uv run --locked stock train --config transformer.json --year 2026
-uv run --locked stock score --config transformer.json --year 2026
-uv run --locked stock score --config mfd.json --year 2026
+uv run --locked stock images --config configs/cnn_mean.json
+uv run --locked stock train --config configs/transformer.json --year 2026
+uv run --locked stock score --config configs/transformer.json --year 2026
+uv run --locked stock score --config configs/mfd.json --year 2026
 uv run --locked stock backtest --model transformer
 ```
 
-단독 backtest에서 `scores=null`이면 같은 폴더의 해당 모델 JSON에 지정한 연도별 점수를 읽습니다.
+단독 backtest에서 `scores=null`이면 `configs/`의 해당 모델 JSON에 지정한 연도별 점수를 읽습니다.
 `--scores 경로`로 직접 지정할 수도 있습니다. 백테스트 명령 자체는 학습이나 추론을 하지 않습니다.
 
 ## 8. 결과와 로그 읽기
@@ -337,11 +384,12 @@ out/
 | 백테스트 파일 | 내용 |
 |---|---|
 | `scores.parquet` | 평가에 사용한 점수 |
-| `returns.csv` | 진입·청산일과 기간별 Q1~Q5 수익률 |
+| `returns.csv` | 예정 진입·종료 구간별 NAV 수익률; 지연 매도의 실제 체결일은 trades.csv |
 | `nav.csv / equity.csv` | 일별 자산가치 / 초기 자금 대비 배수 |
 | `holdings.csv / trades.csv` | 보유 수량 / 매매 금액·비용·현금 흐름 |
 | `metrics.csv` | 누적수익률·CAGR·변동성·Sharpe·최대낙폭 |
-| `info.json` | 설정·데이터와 점수 출처·체결 가정 |
+| `events.csv / open_positions.csv` | 지연 체결·평가 결측 이벤트 / 종료일 미정산 잔고 |
+| `info.json` | 설정·데이터와 점수 출처·체결 가정·미정산 상태 |
 
 데이터·점수의 해시와 학습 경계를 확인하며, 다른 snapshot의 점수를 섞지 않습니다.
 새 실험은 모델 JSON의 `out`을 새로운 폴더로 지정하세요.
@@ -361,3 +409,8 @@ Mac에서의 실제 전체 학습·이미지 생성 시간과 MPS 연산은 아�
 
 `docs/data.json`, `docs/download.json`은 과거 진단 기록이며 최신 데이터 상태는
 `verified_data.json`과 현재 `input/data/manifest.json`을 기준으로 확인합니다.
+
+## 저장된 백테스트 결과
+
+[2026-09-17 결과·그래프·매매 예외 기록](results/20260917/README.md)을 저장소에 포함했습니다.
+기존 코스피200 학습 모델을 사용한 결과이며, 미정산 보유분이 포함된 잠정 성과입니다.
