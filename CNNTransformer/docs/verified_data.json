@@ -1,0 +1,248 @@
+{
+  "snapshot": "qw-4",
+  "files": {
+    "price": {
+      "path": "price.parquet",
+      "bytes": 110575705,
+      "sha256": "e0dc23d8af9987dab5c5eb0fd70849c813f027f2d6a2c92b4c443241f07c2107"
+    },
+    "features": {
+      "path": "features/features_price.parquet",
+      "bytes": 1006242519,
+      "sha256": "25aa2015a04130f6ccc442505c2f69dfdfa91adbf9660b2411e6279dec9bf9bc"
+    },
+    "universe": {
+      "path": "universe_k200.parquet",
+      "bytes": 706203,
+      "sha256": "2e8ea5ada406f3fbbc0658de53731ae3c05cd0ebf72f44733b889e325def2fc6"
+    },
+    "raw_close": {
+      "path": "raw_close.csv",
+      "bytes": 40027265,
+      "sha256": "1af4d7fce5eb561cd0530a2634d7df690afebf9970c0646967d5eb089d8c9f7a"
+    },
+    "benchmark": {
+      "path": "benchmark.parquet",
+      "bytes": 335132,
+      "sha256": "ac493411830d2be318341cda1cb10dfd6a9cffb705e44497fa02190f78ecb3f7"
+    },
+    "sector": {
+      "path": "sector.parquet",
+      "bytes": 637907,
+      "sha256": "e2dae92955786a0ac7bb33b0b225b9a03ad083516f6f399e232fe44df813b4f6"
+    },
+    "market": {
+      "path": "market.parquet",
+      "bytes": 633185,
+      "sha256": "824cd758f79f55772a2db9b61b0805231f76d7b158d73dce2b04bdb0c9bd3410"
+    },
+    "status": {
+      "path": "status.parquet",
+      "bytes": 689629,
+      "sha256": "982b091ce0d3206b4bd27472c641c055013d42f63af195460af19a2bbe3f8c36"
+    },
+    "float_cap": {
+      "path": "float.parquet",
+      "bytes": 25746925,
+      "sha256": "e3b5523fdc31652cdb5867aeb8ec9fb9ba407eeefb7882325ada20799b560b7e"
+    },
+    "shares": {
+      "path": "shares.parquet",
+      "bytes": 858580,
+      "sha256": "f73283b9972b63a4923295394297eecf4d2a1774e8ac7991169a1d9a95bbd396"
+    }
+  },
+  "checks": {
+    "source_and_output_hashes": true,
+    "qw_adj_c.csv": "all named cells equal",
+    "qw_adj_o.csv": "all named cells equal",
+    "qw_adj_h.csv": "all named cells equal",
+    "qw_adj_l.csv": "all named cells equal",
+    "qw_v.csv": "all named cells equal",
+    "qw_mktcap.csv": "all named cells equal",
+    "qw_c.csv": "all named cells equal",
+    "qw_k200_yn.csv": "all named cells equal",
+    "qw_mkt_typ.csv": "all named cells equal",
+    "qw_trs_ban.csv": "all named cells equal",
+    "qw_wics_sec_big.csv": "all named cells equal",
+    "qw_mktcap_flt.csv": "all named cells equal",
+    "qw_sha_out.csv": "all named cells equal",
+    "cap_differs_from_float": true,
+    "transformer_without_future_prices": true
+  },
+  "warnings": [
+    "Inconsistent OHLC bars: 2738; source values retained, supplier correction required before relying on affected samples.",
+    "Nonpositive market cap: 0 negative, 2 zero; turnover treats these as missing.",
+    "Latest K200 membership count is 201, not 200; source retained unchanged.",
+    "Unnamed trailing export columns excluded; original CSV files retained. See excluded_columns and inputs hashes."
+  ],
+  "schema": {
+    "files": {
+      "price": {
+        "path": "C:\\Users\\CHECK\\Documents\\GitHub\\PriceTrends\\stock\\input\\data\\price.parquet",
+        "rows": 6572,
+        "columns": 6865,
+        "min_date": "1999-12-28",
+        "max_date": "2026-08-31",
+        "bytes": 110575705
+      },
+      "features": {
+        "path": "C:\\Users\\CHECK\\Documents\\GitHub\\PriceTrends\\stock\\input\\data\\features\\features_price.parquet",
+        "rows": 6572,
+        "columns": 45761,
+        "min_date": "1999-12-28",
+        "max_date": "2026-08-31",
+        "bytes": 1006242519
+      },
+      "universe": {
+        "path": "C:\\Users\\CHECK\\Documents\\GitHub\\PriceTrends\\stock\\input\\data\\universe_k200.parquet",
+        "rows": 6572,
+        "columns": 1145,
+        "min_date": "1999-12-28",
+        "max_date": "2026-08-31",
+        "bytes": 706203
+      },
+      "raw_close": {
+        "path": "C:\\Users\\CHECK\\Documents\\GitHub\\PriceTrends\\stock\\input\\data\\raw_close.csv",
+        "rows": 6572,
+        "columns": 1145,
+        "min_date": "1999-12-28",
+        "max_date": "2026-08-31",
+        "bytes": 40027265
+      }
+    }
+  },
+  "k200_ohlc_errors": [
+    {
+      "date": "2003-01-08",
+      "asset": "A004800",
+      "close": 5334.0,
+      "open": 5400.0,
+      "high": 5488.0,
+      "low": 5356.0
+    },
+    {
+      "date": "2003-09-30",
+      "asset": "A010130",
+      "close": 22300.0,
+      "open": 21750.0,
+      "high": 22100.0,
+      "low": 21700.0
+    },
+    {
+      "date": "2003-10-02",
+      "asset": "A003030",
+      "close": 10016.0,
+      "open": 10168.0,
+      "high": 10357.0,
+      "low": 10092.0
+    },
+    {
+      "date": "2003-11-20",
+      "asset": "A000950",
+      "close": 35250.0,
+      "open": 36850.0,
+      "high": 36850.0,
+      "low": 36150.0
+    }
+  ],
+  "quality": {
+    "inconsistent_ohlc": 2738,
+    "negative_market_cap": 0,
+    "zero_market_cap": 2
+  },
+  "excluded_columns": {
+    "qw_adj_c.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_adj_o.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_adj_h.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_adj_l.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_v.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_mktcap.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_c.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_k200_yn.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_mkt_typ.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_trs_ban.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_wics_sec_big.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_mktcap_flt.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    },
+    "qw_sha_out.csv": {
+      "columns": 107,
+      "nonempty_cells": 386056
+    }
+  },
+  "july_members": 200,
+  "august_members": 201,
+  "cnn_inputs": {
+    "5": {
+      "history_rows": 9,
+      "counts_for_horizons_5_20_60": [
+        200,
+        200,
+        200
+      ],
+      "future_rows_available": 0
+    },
+    "20": {
+      "history_rows": 39,
+      "counts_for_horizons_5_20_60": [
+        200,
+        200,
+        200
+      ],
+      "future_rows_available": 0
+    },
+    "60": {
+      "history_rows": 119,
+      "counts_for_horizons_5_20_60": [
+        200,
+        200,
+        200
+      ],
+      "future_rows_available": 0
+    }
+  },
+  "transformer_input_count_before_checkpoint_filter": 195,
+  "july_status": {
+    "정상": 199,
+    "거래정지": 1
+  },
+  "july_suspended": [
+    "A000880"
+  ],
+  "scope": "Data equality, schema, hash and sample-index checks only. No training, prediction, scoring, backtest or image generation executed."
+}

@@ -1,0 +1,13 @@
+{
+  "data": "input/data",
+  "out": "out",
+  "scores": null,
+  "model": "transformer",
+  "initial_cash": 1000000,
+  "start": null,
+  "end": "2026-08-31",
+  "lag": 1,
+  "buy_bps": 0,
+  "sell_bps": 0,
+  "rebalance": "month_end"
+}

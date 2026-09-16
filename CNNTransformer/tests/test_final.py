@@ -1,0 +1,140 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+
+from stock.backtest.conf import BacktestConfig
+from stock.backtest.job import Job
+from stock.backtest.metrics import Metrics
+from stock.backtest.output import Output
+from stock.core.conf import Config
+from stock.data.cache import Cache
+from stock.data.set import Index
+from stock.tests import test_backtest_job
+from stock.train.run import Run
+
+
+class FinalTests(unittest.TestCase):
+    def test_cache_hash_detects_same_size_and_timestamp_change(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "price.parquet").write_bytes(b"old")
+            (root / "universe_k200.parquet").write_bytes(b"universe")
+            cfg = Config(data=str(root), model="cnn")
+            before = Cache(cfg).signature()
+            path = root / "price.parquet"
+            stat = path.stat()
+            path.write_bytes(b"new")
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+            self.assertNotEqual(Cache(cfg).signature(), before)
+
+    def test_saved_accounting_and_performance_reconcile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            test_backtest_job.BacktestJobTests().fixture(root)
+            cfg = BacktestConfig(
+                data="input",
+                scores="scores.parquet",
+                rebalance="trading_days",
+                step=4,
+                buy_bps=10,
+                sell_bps=20,
+                _base=root,
+            )
+            target = Job(cfg).run()
+            nav = pd.read_csv(target / "nav.csv", index_col=0, parse_dates=True)
+            equity = pd.read_csv(target / "equity.csv", index_col=0, parse_dates=True)
+            periods = pd.read_csv(target / "returns.csv", index_col=0, parse_dates=True)
+            holdings = pd.read_csv(target / "holdings.csv")
+            trades = pd.read_csv(target / "trades.csv")
+            metrics = pd.read_csv(target / "metrics.csv", index_col=0)
+            pd.testing.assert_frame_equal(equity, nav / cfg.initial_cash)
+            np.testing.assert_allclose(
+                holdings.entry_value, holdings.quantity * holdings.entry_price
+            )
+            np.testing.assert_allclose(
+                holdings.exit_value, holdings.quantity * holdings.exit_price
+            )
+            np.testing.assert_allclose(trades.notional, trades.price * trades.quantity)
+            np.testing.assert_allclose(
+                metrics.total_return, nav.iloc[-1].to_numpy() / cfg.initial_cash - 1
+            )
+            np.testing.assert_allclose(
+                nav.iloc[-1],
+                (1 + periods[[f"Q{i}" for i in range(1, 6)]]).prod() * cfg.initial_cash,
+            )
+            self.assertEqual(
+                nav.index[-1], pd.read_parquet(root / "input/price.parquet").index.max()
+            )
+            tail = nav.loc[pd.to_datetime(periods.exit_date).max() :]
+            np.testing.assert_allclose(
+                tail, np.repeat(tail.iloc[0].to_numpy()[None, :], len(tail), axis=0)
+            )
+            self.assertTrue((target / "scores.parquet").is_file())
+
+    def test_metrics_include_entry_fee_and_intermediate_drawdown(self):
+        dates = pd.bdate_range("2026-07-31", periods=4)
+        frame = pd.DataFrame({"Q1": [99, 80, 110, 100]}, index=dates)
+        result = Metrics.compute(frame, 100).loc["Q1"]
+        self.assertEqual(result.total_return, 0)
+        self.assertAlmostEqual(result.max_drawdown, -0.2)
+        self.assertGreater(result.annual_volatility, 0)
+        self.assertAlmostEqual(
+            Metrics.compute(frame.iloc[:1], 100).loc["Q1", "max_drawdown"], -0.01
+        )
+
+    def test_failed_save_never_publishes_and_can_retry(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "result"
+            frame = pd.DataFrame({"Q1": [1.0]})
+            with patch.object(pd.DataFrame, "to_csv", side_effect=OSError("disk")):
+                with self.assertRaises(OSError):
+                    Output.save(target, {"nav": frame}, {})
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(temp).iterdir()), [])
+            Output.save(target, {"nav": frame}, {})
+            self.assertTrue((target / "info.json").exists())
+            with self.assertRaises(FileExistsError):
+                Output.save(target, {"nav": frame}, {})
+
+    def test_july_score_cutoff_ignores_august_and_needs_no_future_label(self):
+        dates = pd.bdate_range("2026-01-01", "2026-08-31")
+        run = Run.__new__(Run)
+        run.cfg = Config(score_end="2026-07-31")
+        for latest in (False, True):
+            selected = dates[run._score_dates(dates, 2026, latest)]
+            self.assertEqual(selected[-1], pd.Timestamp("2026-07-31"))
+        close = pd.DataFrame(100.0, index=dates, columns=["A"])
+        valid = np.ones(close.shape, dtype=bool)
+        for window in (9, 39, 119):
+            prefix = close.loc[:"2026-07-31"]
+            index = Index.make(
+                prefix,
+                prefix.astype(bool),
+                valid[: len(prefix)],
+                window,
+                60,
+                labeled=False,
+            )
+            self.assertEqual(index.dates[index.ends[-1]], pd.Timestamp("2026-07-31"))
+            self.assertTrue((index.labels == -1).all())
+
+    def test_missing_training_outcome_fails_but_zero_loss_is_kept(self):
+        dates = pd.bdate_range("2020-01-01", "2026-08-31")
+        close = pd.DataFrame(100.0, index=dates, columns=["A"])
+        candidates = Index.make(
+            close, close.astype(bool), np.ones(close.shape, bool), 5, 20, labeled=False
+        )
+        run = Run.__new__(Run)
+        run.cfg = Config(years=(2026,), horizon=20)
+        values = close.to_numpy().copy()
+        location = dates.get_loc("2024-07-31")
+        values[location] = np.nan
+        with self.assertRaisesRegex(ValueError, "missing future label"):
+            run._check_labels(candidates, values)
+        values[location] = 0
+        run._check_labels(candidates, values)

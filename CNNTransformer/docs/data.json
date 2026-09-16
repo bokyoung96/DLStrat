@@ -1,0 +1,101 @@
+{
+  "shape": [
+    6572,
+    544,
+    43
+  ],
+  "first": "1999-12-28",
+  "last": "2026-08-31",
+  "valid_days": 1069208,
+  "universe_days": 1312023,
+  "labeled_samples": 1025146,
+  "missing_future_labels_all_dates": 5881,
+  "folds": {
+    "2025": {
+      "train": 175288,
+      "validation": 41470,
+      "test": 40273
+    },
+    "2026": {
+      "train": 173373,
+      "validation": 40810,
+      "test": 25603
+    }
+  },
+  "qw_refresh": {
+    "active": "input/data",
+    "shape": [
+      6572,
+      544,
+      43
+    ],
+    "valid_days": 1156314,
+    "quality": {
+      "inconsistent_ohlc": 59,
+      "negative_market_cap": 38,
+      "zero_market_cap": 607
+    },
+    "warnings": [
+      "Inconsistent OHLC bars: 59; source values retained, supplier correction required before relying on affected samples.",
+      "Nonpositive market cap: 38 negative, 607 zero; turnover treats these as missing.",
+      "Latest K200 membership count is 199, not 200; source retained unchanged.",
+      "qw_trs_ban.csv: ends 2026-03-25, price ends 2026-08-31; no forward fill.",
+      "qw_wics_sec_big.csv: ends 2026-03-25, price ends 2026-08-31; no forward fill.",
+      "qw_mktcap_flt.csv: ends 2026-03-25, price ends 2026-08-31; no forward fill.",
+      "qw_sha_out.csv: ends 2026-03-25, price ends 2026-08-31; no forward fill."
+    ],
+    "files": {
+      "price": {
+        "file": "price.parquet",
+        "bytes": 112032185,
+        "sha256": "eaf5041675629b0e803264e80aff2eb39b6f2163cdd29c6fdd37ad77c1454d26"
+      },
+      "features": {
+        "file": "features/features_price.parquet",
+        "bytes": 991418659,
+        "sha256": "3137e335e8fc2cc6f342948e2631c7e95005bd2491f46b6622eaca5ef4c5dc0c"
+      },
+      "universe": {
+        "file": "universe_k200.parquet",
+        "bytes": 765873,
+        "sha256": "8141966bf49151c2755ee472216efb5095a5b1c69fab6cf9d97828daaa02057b"
+      },
+      "raw_close": {
+        "file": "raw_close.csv",
+        "bytes": 40162339,
+        "sha256": "946d714ae4ae9cc1aa819da57a3660aa2c9fd449d7742d2d797c46c37fc8482e"
+      },
+      "benchmark": {
+        "file": "benchmark.parquet",
+        "bytes": 335132,
+        "sha256": "ac493411830d2be318341cda1cb10dfd6a9cffb705e44497fa02190f78ecb3f7"
+      },
+      "sector": {
+        "file": "sector.parquet",
+        "bytes": 685723,
+        "sha256": "a2fe89a2e4ed484e4da569e2fcdcb8e58dca663bd7809eef90bee546d002cfe4"
+      },
+      "market": {
+        "file": "market.parquet",
+        "bytes": 685373,
+        "sha256": "b2e0fd375c522ac650358f68fff412fe6b85051b54f2fc7c27ce8163cd9c7769"
+      },
+      "status": {
+        "file": "status.parquet",
+        "bytes": 742090,
+        "sha256": "b470f6afdcc57ce7c7a1fe75d6a2e3a01d0de054f220fe80994b3f79eafa37d7"
+      },
+      "float_cap": {
+        "file": "float.parquet",
+        "bytes": 25071235,
+        "sha256": "56b7b625513538b1c961a2cb72aa99adfb0d8635ea04efa0c6447ec38af08027"
+      },
+      "shares": {
+        "file": "shares.parquet",
+        "bytes": 899592,
+        "sha256": "9834e19908fe4ad38018b7eeffdd3ed698a9dc8652344d42d47b4b95726069a7"
+      }
+    },
+    "source_format": "QW CSV exports and qw_BM.xlsx"
+  }
+}

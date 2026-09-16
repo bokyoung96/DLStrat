@@ -1,0 +1,416 @@
+{
+  "source": "C:\\Users\\CHECK\\Documents\\GitHub\\PriceTrends\\stock\\input\\raw",
+  "files": {
+    "qw_adj_c.csv": {
+      "sha256": "f13adc527bd2b1d5452e51c5f82ec9ac67060b5aedf32b27a540f111e5c4ab66",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 2
+    },
+    "qw_adj_h.csv": {
+      "sha256": "964976e5d6b4fade5a239213507b65700c53e38b9101b6689ead6ee0b79ef053",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 2
+    },
+    "qw_adj_l.csv": {
+      "sha256": "11df2c77d960aae253274e5977eb89c199eae5f27e349f2b88d67b8d70ceaf37",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 2
+    },
+    "qw_adj_o.csv": {
+      "sha256": "b0f1d46d1295b4a06bc44c549a2844837febe9f7fe2c951dc58a4381080acb2f",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 2
+    },
+    "qw_c.csv": {
+      "sha256": "49a0ea0c3c149a888a13f113280023789ff7ac3d8f23665add1146435ec71fd8",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 2
+    },
+    "qw_k200_yn.csv": {
+      "sha256": "93248d35f8230af5a0c4c11be09ac4f41c801f3c7634cbfbaff8ae3c0188f70e",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 1144,
+          "missing": 0
+        },
+        "2026-08-31": {
+          "present": 1144,
+          "missing": 0
+        }
+      },
+      "negative": 0,
+      "zero": 6203346
+    },
+    "qw_mkt_typ.csv": {
+      "sha256": "f4d207de3f84634962ef29099ca56edece3fee6ed07a02193dfe842d016af39d",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 1144,
+          "missing": 0,
+          "values": {
+            "KS": 809,
+            "EX": 318,
+            "K-OTC": 17
+          }
+        },
+        "2026-08-31": {
+          "present": 1144,
+          "missing": 0,
+          "values": {
+            "KS": 808,
+            "EX": 319,
+            "K-OTC": 17
+          }
+        }
+      }
+    },
+    "qw_mktcap.csv": {
+      "sha256": "5539e579618ce5c87d488a59259557c99866affe8bbef30912634ae3a5315b61",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 809,
+          "missing": 335
+        },
+        "2026-08-31": {
+          "present": 808,
+          "missing": 336
+        }
+      },
+      "negative": 38,
+      "zero": 617
+    },
+    "qw_mktcap_flt.csv": {
+      "sha256": "5539e579618ce5c87d488a59259557c99866affe8bbef30912634ae3a5315b61",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 809,
+          "missing": 335
+        },
+        "2026-08-31": {
+          "present": 808,
+          "missing": 336
+        }
+      },
+      "negative": 38,
+      "zero": 617
+    },
+    "qw_sha_out.csv": {
+      "sha256": "12eb95cb5c05080f7f7f82fb3b43708c30271aa8b9e1fae39e25c795f63fd5cd",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 0
+    },
+    "qw_trs_ban.csv": {
+      "sha256": "0aa86a86a7fe256150761bb3b9eb855df5454f8552556eca7fc937223a737c78",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 1144,
+          "missing": 0,
+          "values": {
+            "정상": 1120,
+            "거래정지": 24
+          }
+        },
+        "2026-08-31": {
+          "present": 1144,
+          "missing": 0,
+          "values": {
+            "정상": 1114,
+            "거래정지": 30
+          }
+        }
+      }
+    },
+    "qw_v.csv": {
+      "sha256": "0dc32bf2f8bced24642312b718b2138d27367507f1490e5acc7ef36c84f7013a",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 826,
+          "missing": 318
+        },
+        "2026-08-31": {
+          "present": 825,
+          "missing": 319
+        }
+      },
+      "negative": 0,
+      "zero": 81255
+    },
+    "qw_wics_sec_big.csv": {
+      "sha256": "90de8542f160cf0e2683ee8fc9978847efad9084c6719e146ae472888ff85cce",
+      "rows": 6572,
+      "assets": 1144,
+      "first": "1999-12-28",
+      "last": "2026-08-31",
+      "dates": {
+        "2026-07-31": {
+          "present": 810,
+          "missing": 334,
+          "values": {
+            "G20": 184,
+            "G25": 170,
+            "G15": 152,
+            "G45": 74,
+            "G35": 63,
+            "G40": 55,
+            "G30": 54,
+            "G50": 25,
+            "G10": 17,
+            "G55": 16
+          }
+        },
+        "2026-08-31": {
+          "present": 809,
+          "missing": 335,
+          "values": {
+            "G20": 185,
+            "G25": 169,
+            "G15": 152,
+            "G45": 74,
+            "G35": 63,
+            "G40": 54,
+            "G30": 54,
+            "G50": 25,
+            "G10": 17,
+            "G55": 16
+          }
+        }
+      }
+    }
+  },
+  "issues": [
+    {
+      "file": "qw_adj_c.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_adj_h.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_adj_l.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_adj_o.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_c.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_k200_yn.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_mkt_typ.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_mktcap.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_mktcap_flt.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_sha_out.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_trs_ban.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_v.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "file": "qw_wics_sec_big.csv",
+      "unnamed_columns": 107,
+      "unnamed_nonempty_cells": 386056
+    },
+    {
+      "identical_files": [
+        "qw_mktcap.csv",
+        "qw_mktcap_flt.csv"
+      ]
+    }
+  ],
+  "ohlc_inconsistent_cells": 2738,
+  "ohlc_inconsistent_in_k200": 4,
+  "2026-07-31": {
+    "k200": 200,
+    "windows": {
+      "5": {
+        "eligible_input": 200,
+        "excluded": []
+      },
+      "20": {
+        "eligible_input": 200,
+        "excluded": []
+      },
+      "60": {
+        "eligible_input": 200,
+        "excluded": []
+      }
+    },
+    "qw_mkt_typ.csv": {
+      "KS": 200
+    },
+    "qw_trs_ban.csv": {
+      "정상": 199,
+      "거래정지": 1
+    }
+  },
+  "2026-08-31": {
+    "k200": 201,
+    "windows": {
+      "5": {
+        "eligible_input": 200,
+        "excluded": [
+          "A0220W0"
+        ]
+      },
+      "20": {
+        "eligible_input": 200,
+        "excluded": [
+          "A0220W0"
+        ]
+      },
+      "60": {
+        "eligible_input": 200,
+        "excluded": [
+          "A0220W0"
+        ]
+      }
+    },
+    "qw_mkt_typ.csv": {
+      "KS": 201
+    },
+    "qw_trs_ban.csv": {
+      "정상": 201
+    }
+  }
+}
