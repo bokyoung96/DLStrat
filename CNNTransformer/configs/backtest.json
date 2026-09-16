@@ -4,10 +4,12 @@
   "scores": null,
   "model": "transformer",
   "initial_cash": 1000000,
-  "start": null,
+  "start": "2020-01-01",
   "end": "2026-08-31",
-  "lag": 1,
+  "lag": 0,
   "buy_bps": 0,
   "sell_bps": 0,
-  "rebalance": "month_end"
+  "rebalance": "month_end",
+  "universe": "kospi200",
+  "execution": "actual"
 }

@@ -1,0 +1,26 @@
+{
+  "cnn": {
+    "path": "cnn/20faca60b0",
+    "status": "provisional_unsettled_positions",
+    "open_positions": 5,
+    "periods": 79
+  },
+  "cnn_mean": {
+    "path": "cnn_mean/f1410bea20",
+    "status": "provisional_unsettled_positions",
+    "open_positions": 5,
+    "periods": 79
+  },
+  "transformer": {
+    "path": "transformer/c433ddb4bb",
+    "status": "provisional_unsettled_positions",
+    "open_positions": 4,
+    "periods": 79
+  },
+  "mfd": {
+    "path": "mfd/1ad541fc91",
+    "status": "provisional_unsettled_positions",
+    "open_positions": 4,
+    "periods": 79
+  }
+}

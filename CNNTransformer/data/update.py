@@ -10,6 +10,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from ..core.config_path import config_base
 from ..core.path import Data, Paths
 from .features import Features
 from .raw import Raw
@@ -249,8 +250,9 @@ class Refresh:
     @staticmethod
     def activate(config, target):
         config = Path(config).resolve()
+        target = Path(target).expanduser().resolve()
         values = json.loads(config.read_text(encoding="utf-8-sig"))
-        values["data"] = Path(os.path.relpath(target, config.parent)).as_posix()
+        values["data"] = Path(os.path.relpath(target, config_base(config))).as_posix()
         fd, name = tempfile.mkstemp(prefix="config-", suffix=".json", dir=config.parent)
         os.close(fd)
         temp = Path(name)

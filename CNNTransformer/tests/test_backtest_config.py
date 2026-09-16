@@ -7,6 +7,16 @@ from stock.backtest.conf import BacktestConfig
 
 
 class BacktestConfigTests(unittest.TestCase):
+    def test_explicit_execution_and_universe(self):
+        cfg = BacktestConfig(execution="actual", universe="kospi200")
+        self.assertEqual(cfg.state()["universe"], "kospi200")
+        self.assertEqual(cfg.state()["execution"], "actual")
+        for universe in ("kospi200", "kospi", "all"):
+            self.assertEqual(BacktestConfig(universe=universe).universe, universe)
+        for values in ({"universe": "unknown"}, {"universe": None}, {"execution": "ignore_volume"}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                BacktestConfig(**values)
+
     def test_dates_are_strict_and_ordered(self):
         cfg = BacktestConfig(start="2024-02-29", end="2025-01-01", lag=0)
         self.assertEqual(cfg.lag, 0)
@@ -43,6 +53,13 @@ class BacktestConfigTests(unittest.TestCase):
                 cfg.score_path("cli.csv"), (Path.cwd() / "cli.csv").resolve()
             )
             self.assertNotIn("_base", cfg.state())
+
+    def test_packaged_backtest_config_keeps_project_root_paths(self):
+        root = Path(__file__).resolve().parents[1]
+        cfg = BacktestConfig.load(root / "configs" / "backtest.json")
+        self.assertEqual(cfg.paths.data, root / "input" / "data")
+        self.assertEqual(cfg.paths.out, root / "out")
+        self.assertNotIn("_base", cfg.state())
 
     def test_missing_scores_requires_input(self):
         with self.assertRaises(ValueError):

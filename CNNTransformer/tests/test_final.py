@@ -13,6 +13,7 @@ from stock.backtest.metrics import Metrics
 from stock.backtest.output import Output
 from stock.core.conf import Config
 from stock.data.cache import Cache
+from stock.data.split import Fold
 from stock.data.set import Index
 from stock.tests import test_backtest_job
 from stock.train.run import Run
@@ -29,6 +30,29 @@ class FinalTests(unittest.TestCase):
             path = root / "price.parquet"
             stat = path.stat()
             path.write_bytes(b"new")
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+            self.assertNotEqual(Cache(cfg).signature(), before)
+
+    def test_kospi_cache_isolated_and_hashes_market(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            data = root / "input"
+            data.mkdir()
+            (data / "price.parquet").write_bytes(b"price")
+            (data / "market.parquet").write_bytes(b"KS")
+            cfg = Config(
+                data=str(data),
+                out=str(root / "out"),
+                model="cnn",
+                cnn_window=20,
+                training_universe="kospi",
+            )
+            cache = Cache(cfg)
+            before = cache.signature()
+            self.assertEqual(cache.root, (root / "out" / "images" / "kospi" / "20").resolve())
+            path = data / "market.parquet"
+            stat = path.stat()
+            path.write_bytes(b"KQ")
             os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
             self.assertNotEqual(Cache(cfg).signature(), before)
 
@@ -123,18 +147,88 @@ class FinalTests(unittest.TestCase):
             self.assertEqual(index.dates[index.ends[-1]], pd.Timestamp("2026-07-31"))
             self.assertTrue((index.labels == -1).all())
 
-    def test_missing_training_outcome_fails_but_zero_loss_is_kept(self):
-        dates = pd.bdate_range("2020-01-01", "2026-08-31")
+    def test_missing_training_outcome_is_audited_and_zero_loss_is_kept(self):
+        dates = pd.bdate_range("2025-01-01", "2026-03-31")
         close = pd.DataFrame(100.0, index=dates, columns=["A"])
         candidates = Index.make(
-            close, close.astype(bool), np.ones(close.shape, bool), 5, 20, labeled=False
+            close, close.astype(bool), np.ones(close.shape, bool), 5, 2, labeled=False
         )
-        run = Run.__new__(Run)
-        run.cfg = Config(years=(2026,), horizon=20)
+        known_date = candidates.ends + 2 < len(candidates.dates)
+        bounded = candidates.select(known_date)
+        train, valid, _ = Fold(2026, 1, 0.5).masks(
+            bounded.dates, bounded.ends, 2
+        )
+        train_row = np.flatnonzero(train)[0]
+        valid_row = np.flatnonzero(valid)[0]
+        zero_row = np.flatnonzero(train)[1]
         values = close.to_numpy().copy()
-        location = dates.get_loc("2024-07-31")
-        values[location] = np.nan
-        with self.assertRaisesRegex(ValueError, "missing future label"):
-            run._check_labels(candidates, values)
-        values[location] = 0
-        run._check_labels(candidates, values)
+        values[bounded.ends[train_row] + 2, bounded.cols[train_row]] = np.nan
+        values[bounded.ends[valid_row] + 2, bounded.cols[valid_row]] = -1
+        values[bounded.ends[zero_row] + 2, bounded.cols[zero_row]] = 0
+
+        for model in ("cnn", "transformer"):
+            with self.subTest(model=model):
+                run = Run.__new__(Run)
+                run.cfg = Config(
+                    model=model,
+                    years=(2026,),
+                    train_years=1,
+                    validation=0.5,
+                    horizon=2,
+                )
+                audit = run._check_labels(candidates, values)
+                self.assertEqual(
+                    audit[2026]["counts"],
+                    {"train": 1, "validation": 1, "total": 2},
+                )
+                self.assertEqual(audit[2026]["train"][0]["asset"], "A")
+                self.assertEqual(
+                    audit[2026]["train"][0]["signal_date"],
+                    str(dates[bounded.ends[train_row]].date()),
+                )
+                self.assertEqual(
+                    audit[2026]["train"][0]["label_date"],
+                    str(dates[bounded.ends[train_row] + 2].date()),
+                )
+                self.assertEqual(
+                    audit[2026]["validation"][0]["reason"], "missing_future_price"
+                )
+        prices = pd.DataFrame(values, index=dates, columns=["A"])
+        with patch.object(Run, "_close", return_value=prices):
+            run = Run.__new__(Run)
+            run.cfg = Config(
+                model="cnn",
+                years=(2026,),
+                train_years=1,
+                validation=0.5,
+                horizon=2,
+            )
+            labeled, rows, audit = run._cnn_labeled(candidates)
+        self.assertEqual(audit[2026]["counts"]["total"], 2)
+        self.assertNotIn(known_date.nonzero()[0][train_row], rows.tolist())
+        self.assertIn(known_date.nonzero()[0][zero_row], rows.tolist())
+        zero_position = rows.tolist().index(known_date.nonzero()[0][zero_row])
+        self.assertEqual(labeled.labels[zero_position], 0)
+
+    def test_score_rejects_pre_observed_outcome_checkpoints(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkpoint = root / "out/transformer_60_20/2026/model.pt"
+            checkpoint.parent.mkdir(parents=True)
+            checkpoint.write_bytes(b"checkpoint")
+            run = Run.__new__(Run)
+            run.cfg = Config(_base=root)
+            run.root = root / "out/transformer_60_20"
+            with (
+                patch("stock.train.run._hash", return_value="a" * 64),
+                patch("stock.train.run.load") as loader,
+            ):
+                loader.return_value = (
+                    object(),
+                    {
+                        "training_label_policy": "complete_outcomes",
+                        "config": run.cfg.state(),
+                    },
+                )
+                with self.assertRaisesRegex(ValueError, "observed-outcome"):
+                    run.score(2026)

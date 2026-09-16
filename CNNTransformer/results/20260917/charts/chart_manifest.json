@@ -1,0 +1,30 @@
+{
+  "benchmark": "IKS200 / KOSPI 200 price index",
+  "benchmark_sha256": "207bc1c1b191facea49565fafb2c4cc6aeea188096ac486a19adf9f31e956e7a",
+  "start": "2020-01-31",
+  "end": "2026-08-31",
+  "normalization": "Q NAV / initial cash; BM / first signal close",
+  "drawdown": "wealth / max(1, running peak) - 1",
+  "sources": {
+    "cnn": {
+      "folder": "cnn/20faca60b0",
+      "nav_sha256": "9f470d995010527c2cfd770eb0778df336ac9d29ab7dc51e2211e59dc2591b8e",
+      "unsettled_positions": 5
+    },
+    "cnn_mean": {
+      "folder": "cnn_mean/f1410bea20",
+      "nav_sha256": "b59da2c7659cdfdda1592fdc1464e30830662278b21bb33a24d930ccf61ca23b",
+      "unsettled_positions": 5
+    },
+    "transformer": {
+      "folder": "transformer/c433ddb4bb",
+      "nav_sha256": "25ff8ebe1dde2f04dc2d78cc349779f4ccc59ebecf94abcb7aa10ae942daed50",
+      "unsettled_positions": 4
+    },
+    "mfd": {
+      "folder": "mfd/1ad541fc91",
+      "nav_sha256": "10daa98e911886735b2216b9a31b1b6733f7ace2bd970b921f5c93e55aa899ae",
+      "unsettled_positions": 4
+    }
+  }
+}

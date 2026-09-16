@@ -1,7 +1,6 @@
 import json
 import os
 import random
-import time
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +10,7 @@ from torch.utils.data import DataLoader
 
 from ..cnn.model import CNN
 from ..core.conf import Config
+from ..core.progress import Progress
 from ..core.device import Device
 from ..transformer.model import Transformer
 
@@ -104,8 +104,14 @@ class Trainer:
                 training = phase == "train"
                 self.model.train(training)
                 total, count = 0.0, 0
-                last_log = time.monotonic()
-                with torch.set_grad_enabled(training):
+                description = (
+                    f"{self.cfg.tag} year={metadata.get('year', '?')} "
+                    f"epoch={epoch + 1}/{self.cfg.epochs} {phase}"
+                )
+                with (
+                    Progress(total=len(loader.dataset), desc=description) as progress,
+                    torch.set_grad_enabled(training),
+                ):
                     for x, y in loader:
                         x = x.to(self.device, dtype=torch.float32)
                         y = y.to(self.device, dtype=torch.long)
@@ -119,15 +125,15 @@ class Trainer:
                             optimizer.step()
                         total += loss.item() * len(y)
                         count += len(y)
-                        if time.monotonic() - last_log >= 30:
-                            print(
-                                f"epoch={epoch + 1} phase={phase} samples={count:,}/{len(loader.dataset):,}",
-                                flush=True,
-                            )
-                            last_log = time.monotonic()
+                        progress.set_postfix(loss=f"{total / count:.6f}", refresh=False)
+                        progress.update(len(y))
                 record[phase] = total / count
             history.append(record)
-            print(json.dumps(record), flush=True)
+            print(
+                f"epoch={epoch + 1}/{self.cfg.epochs} "
+                f"train_loss={record['train']:.6f} valid_loss={record['valid']:.6f}",
+                flush=True,
+            )
             if record["valid"] < best:
                 best, stale = record["valid"], 0
                 payload = {

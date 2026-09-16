@@ -9,6 +9,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+from .core.config_path import config_path
 from .core.conf import Config
 from .core.log import session_log
 
@@ -52,7 +53,7 @@ class Pipeline:
         self.log = None
 
     def config(self, model):
-        cfg = Config.load(self.root / f"{model}.json")
+        cfg = Config.load(config_path(self.root, f"{model}.json"))
         return replace(
             cfg, years=self.years or cfg.years, device=self.device or cfg.device
         )
@@ -62,7 +63,7 @@ class Pipeline:
         from .data.store import Snapshot, _hash
         from .data.update import Refresh
 
-        cfg = Config.load(self.root / "config.json")
+        cfg = Config.load(config_path(self.root, "config.json"))
         self.log.info("stage=data status=start path=%s", cfg.paths.data)
         if self.refresh:
             root = cfg.paths.data.parent
@@ -91,6 +92,8 @@ class Pipeline:
             "config": cfg.state(),
             "data": self.hashes,
         }
+        if not name.startswith("images/"):
+            identity["training_label_policy"] = "observed_outcomes"
         key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         if key in self.completed:
             return self.completed[key]
@@ -208,7 +211,7 @@ class Pipeline:
             self.log.info(
                 "stage=features status=start (40 stored + 3 causal cross-sectional)"
             )
-            panel = Market(base.paths).panel()
+            panel = Market(base.paths).panel(base.training_universe)
             self.log.info(
                 "stage=features status=done shape=%s valid_days=%s",
                 panel.values.shape,
@@ -260,7 +263,7 @@ class Pipeline:
                         ),
                     )
                 )
-            bt = BacktestConfig.load(self.root / "backtest.json")
+            bt = BacktestConfig.load(config_path(self.root, "backtest.json"))
             first = f"{min(cfg.years)}-01-01"
             last = f"{max(cfg.years)}-12-31"
             bt = replace(

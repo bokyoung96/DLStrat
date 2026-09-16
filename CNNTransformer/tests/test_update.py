@@ -95,7 +95,7 @@ class RefreshTests(unittest.TestCase):
             first = job.build(root / "old")
             current = root / "data"
             first.rename(current)
-            self.assertEqual(job.build(root / "old", current=current), current)
+            self.assertEqual(job.build(root / "old", current=current), current.resolve())
             self.assertFalse(list((root / "old").iterdir()))
 
     def test_benchmark_workbook_precedes_stale_parquet(self):

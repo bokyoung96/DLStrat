@@ -35,7 +35,7 @@ class Mean:
             )
         if info.get("model") != model:
             raise ValueError(f"Score model does not match {model}: {path}")
-        if info.get("training_label_policy") != "complete_outcomes":
+        if info.get("training_label_policy") != "observed_outcomes":
             raise ValueError(f"Unverified training label policy: {path}; retrain")
         hashes = info.get("data_hashes")
 
@@ -145,7 +145,7 @@ class Mean:
     def score(self, year: int, *, latest: bool = False) -> Path:
         from ..train.run import Run
 
-        root = self.cfg.paths.out / f"cnn_mean_{self.cfg.horizon}" / str(year)
+        root = self.cfg.paths.run(self.cfg.tag) / str(year)
         if not latest:
             self._available(root / "scores" / "cnn_mean")
         frames = {}
@@ -176,6 +176,10 @@ class Mean:
                 raise ValueError("CNN score files changed while reading")
             if metadata and info["data_hashes"] != metadata[0]["data_hashes"]:
                 raise ValueError("CNN scores use different data snapshots")
+            if metadata and info.get("training_universe", "kospi200") != metadata[
+                0
+            ].get("training_universe", "kospi200"):
+                raise ValueError("CNN scores use different training universes")
             metadata.append(info)
             if not latest and (
                 not isinstance(frame.index, pd.DatetimeIndex)
@@ -218,7 +222,8 @@ class Mean:
             "checkpoint_hash": hashlib.sha256(
                 json.dumps([info["checkpoint_hash"] for info in metadata]).encode()
             ).hexdigest(),
-            "training_label_policy": "complete_outcomes",
+            "training_label_policy": "observed_outcomes",
+            "training_universe": metadata[0].get("training_universe", "kospi200"),
             "windows": list(self.windows),
             "weights": [1 / 3] * 3,
             "horizon": self.cfg.horizon,

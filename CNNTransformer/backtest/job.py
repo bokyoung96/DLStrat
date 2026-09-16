@@ -10,6 +10,7 @@ from ..data.read import Market
 from ..data.store import KINDS, _hash
 from .calendar import Calendar
 from .ledger import Ledger
+from .execution import Execution
 from .metrics import Metrics
 from .output import Output
 from .run import Backtest
@@ -35,6 +36,9 @@ class Job:
         }
         source = Source(cfg)
         scores = source.load(scores)
+        # KOSPI training also depends on market classification metadata.
+        if source.data_hashes and "MARKET" in source.data_hashes:
+            data_hashes["MARKET"] = _hash(cfg.paths.file(Data.MARKET))
         if source.data_hashes != data_hashes:
             raise ValueError(
                 "Saved scores and backtest data belong to different snapshots"
@@ -66,35 +70,54 @@ class Job:
             scores = scores.loc[positions + cfg.lag + cfg.step < len(close)]
         if scores.empty:
             raise ValueError("No complete holding periods within start/end")
-        scores = Selection(cfg.paths).apply(scores)
-        result = Backtest().run(
-            scores,
-            close,
-            rebalance=cfg.rebalance,
-            step=cfg.step,
-            lag=cfg.lag,
-            buy_bps=cfg.buy_bps,
-            sell_bps=cfg.sell_bps,
-            volume=volume,
-        )
-        if result.empty:
-            raise ValueError("No eligible quintile periods within start/end")
-        ledger = Ledger.build(
-            result,
-            scores,
-            close,
-            buy_bps=cfg.buy_bps,
-            sell_bps=cfg.sell_bps,
-            initial_cash=cfg.initial_cash,
-        )
-        # Every position is liquidated at the last ledger date; remaining days
-        # are cash, not missing held prices to forward-fill.
-        last_nav = ledger["daily"].iloc[-1]
-        for date in close.index[close.index > ledger["daily"].index[-1]]:
-            ledger["daily"].loc[date] = last_nav
+        scores = Selection(cfg.paths, cfg.universe).apply(scores)
+        eligible_counts = scores.notna().sum(axis=1)
+        extra_frames = {}
+        if cfg.execution == "actual":
+            status = (
+                market.frame(Data.STATUS)
+                if cfg.paths.file(Data.STATUS).exists()
+                else None
+            )
+            ledger = Execution().run(
+                scores, close, volume,
+                rebalance=cfg.rebalance, step=cfg.step, lag=cfg.lag,
+                buy_bps=cfg.buy_bps, sell_bps=cfg.sell_bps,
+                initial_cash=cfg.initial_cash, status=status,
+            )
+            result = ledger["returns"]
+            extra_frames = {
+                name: ledger[name] for name in ("events", "open_positions")
+            }
+        else:
+            result = Backtest().run(
+                scores,
+                close,
+                rebalance=cfg.rebalance,
+                step=cfg.step,
+                lag=cfg.lag,
+                buy_bps=cfg.buy_bps,
+                sell_bps=cfg.sell_bps,
+                volume=volume,
+            )
+            if result.empty:
+                raise ValueError("No eligible quintile periods within start/end")
+            ledger = Ledger.build(
+                result,
+                scores,
+                close,
+                buy_bps=cfg.buy_bps,
+                sell_bps=cfg.sell_bps,
+                initial_cash=cfg.initial_cash,
+            )
+            # Every position is liquidated at the last ledger date; remaining days
+            # are cash, not missing held prices to forward-fill.
+            last_nav = ledger["daily"].iloc[-1]
+            for date in close.index[close.index > ledger["daily"].index[-1]]:
+                ledger["daily"].loc[date] = last_nav
         metrics = Metrics.compute(ledger["daily"], cfg.initial_cash)
         identity = {
-            "version": 2,
+            "version": 3,
             "sources": source.files,
             "settings": cfg.state(),
             "data_hashes": data_hashes,
@@ -107,6 +130,7 @@ class Job:
         info = {
             **cfg.state(),
             "sources": source.files,
+            "training_universe": source.training_universe,
             "data_hashes": data_hashes,
             "metadata_hashes": metadata_hashes,
             "aggregation": (
@@ -117,12 +141,29 @@ class Job:
             "Q1": "lowest scores",
             "Q5": "highest scores",
             "periods": len(result),
+            "universe_policy": f"signal-date {cfg.universe}; normal status when available; no future membership filter; all means available saved scores only",
+            "eligible_assets_per_signal": {
+                str(date.date()): int(count) for date, count in eligible_counts.items()
+            },
+            "open_positions": len(extra_frames.get("open_positions", [])),
+            "valuation_policy": (
+                "carry last observed close for unavailable held quotes; mark unresolved holdings, never assume cash settlement"
+                if cfg.execution == "actual" else "complete observed holding prices required"
+            ),
+            "result_status": (
+                "provisional_unsettled_positions"
+                if len(extra_frames.get("open_positions", [])) else "completed"
+            ),
             "first_signal": str(result.index.min().date()),
             "last_exit": str(pd.to_datetime(result.exit_date).max().date()),
+            "last_valuation": str(ledger["daily"].index[-1].date()),
             "date_policy": (
-                f"start <= {cfg.rebalance} signal; signal+lag entry; next {cfg.rebalance} exit; last available date liquidates final partial period"
-                if cfg.rebalance != "trading_days"
-                else "start <= signal; exit <= end; inclusive; incomplete fixed-day periods excluded"
+                "signal+lag entry; scheduled exits become pending until tradable; attempt terminal liquidation, retain unresolved positions"
+                if cfg.execution == "actual" else (
+                    f"start <= {cfg.rebalance} signal; signal+lag entry; next {cfg.rebalance} exit; last available date liquidates final partial period"
+                    if cfg.rebalance != "trading_days" else
+                    "start <= signal; exit <= end; inclusive; incomplete fixed-day periods excluded"
+                )
             ),
             "returns": "close-to-close price returns; cash dividends not added",
             "execution_assumption": (
@@ -130,12 +171,16 @@ class Job:
                 if cfg.lag == 0
                 else "signal close observed before later trading-day close execution"
             ),
-            "accounting": "fractional fixed quantities; full liquidation per period; daily NAV = cash + sum(price * quantity)",
+            "accounting": (
+                "fractional shares; halted exits remain invested until tradable; new purchases use available cash; terminal holdings may remain unsettled"
+                if cfg.execution == "actual" else
+                "fractional fixed quantities; full liquidation per period; daily NAV = cash + sum(price * quantity)"
+            ),
             "performance": "daily NAV; initial_cash baseline; volatility/sharpe use 252 observations per year, risk-free rate zero; CAGR uses calendar elapsed days",
         }
         if data_hashes != {
             kind.name: _hash(cfg.paths.file(kind))
-            for kind in KINDS
+            for kind in (*KINDS, *((Data.MARKET,) if "MARKET" in data_hashes else ()))
             if cfg.paths.file(kind).exists()
         } or metadata_hashes != {
             kind.name: _hash(cfg.paths.file(kind))
@@ -155,6 +200,7 @@ class Job:
                 "trades": ledger["trades"],
                 "holdings": ledger["holdings"],
                 "metrics": metrics,
+                **extra_frames,
             },
             info,
         )

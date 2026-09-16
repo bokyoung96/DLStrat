@@ -19,7 +19,7 @@ def score_info(path, frame, data, model="transformer", window=60, horizon=20):
         "window": window,
         "horizon": horizon,
         "test_start": f"{frame.index.min().year}-01-01",
-        "training_label_policy": "complete_outcomes",
+        "training_label_policy": "observed_outcomes",
         "checkpoint_hash": "a" * 64,
         "data_hashes": {
             kind.name: _hash(mapping[kind]) for kind in KINDS if mapping[kind].exists()

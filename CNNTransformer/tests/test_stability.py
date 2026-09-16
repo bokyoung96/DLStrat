@@ -60,6 +60,36 @@ class StabilityTests(unittest.TestCase):
             Refresh.activate(config, root / "data")
             self.assertEqual(json.loads(config.read_text())["data"], "data")
 
+    def test_packaged_config_activation_keeps_project_relative_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "configs"
+            folder.mkdir()
+            config = folder / "config.json"
+            config.write_text(
+                json.dumps({"data": "before", "out": "out"}), encoding="utf-8-sig"
+            )
+            Refresh.activate(config, root / "input" / "data")
+            updated = json.loads(config.read_text())
+            self.assertEqual(updated["data"], "input/data")
+            self.assertEqual(
+                Config.load(config).paths.data, (root / "input" / "data").resolve()
+            )
+
+    def test_bom_config_activation_normalizes_target_alias(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            alias = root.parent / f"{root.name}-alias"
+            try:
+                alias.symlink_to(root, target_is_directory=True)
+            except OSError:
+                self.skipTest("Creating Windows symlinks requires privileges")
+            self.addCleanup(alias.unlink, missing_ok=True)
+            config = root / "config.json"
+            config.write_text(json.dumps({"data": "before"}), encoding="utf-8-sig")
+            Refresh.activate(config, alias / "data")
+            self.assertEqual(json.loads(config.read_text())["data"], "data")
+
     def test_cache_rejects_source_changed_during_render(self):
         with tempfile.TemporaryDirectory() as temp:
             cfg = Config(cnn_window=5, _base=Path(temp))
@@ -75,6 +105,7 @@ class StabilityTests(unittest.TestCase):
                 cache, "signature", side_effect=["before", "after"]
             ), patch("stock.data.cache.Market") as market:
                 market.return_value.frame.side_effect = read
+                market.return_value.universe.return_value = universe
                 with self.assertRaisesRegex(ValueError, "changed"):
                     cache.build()
             self.assertFalse((cache.root / "info.json").exists())

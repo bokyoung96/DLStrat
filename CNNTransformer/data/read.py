@@ -29,6 +29,23 @@ class Market:
     def __init__(self, paths):
         self.paths = paths
 
+    def universe(self, name="kospi200"):
+        if name == "kospi200":
+            universe = self.frame(Data.UNIVERSE)
+            observed = universe.to_numpy().ravel()
+            if not np.isin(observed[~pd.isna(observed)], [0, 1, False, True]).all():
+                raise ValueError(
+                    "Universe must contain only booleans, 0/1, or missing values."
+                )
+            return universe.fillna(False).astype(bool)
+        if name == "kospi":
+            market = self.frame(Data.MARKET)
+            result = market.eq("KS").fillna(False).astype(bool)
+            if not result.to_numpy(dtype=bool).any():
+                raise ValueError("KOSPI training universe requires MARKET code KS")
+            return result
+        raise ValueError("universe must be kospi200 or kospi")
+
     def frame(self, kind: Data, field=None, assets=None):
         path = self.paths.file(kind)
         if kind is Data.RAW_CLOSE:
@@ -95,7 +112,7 @@ class Market:
             df = df.reindex(columns=list(map(str, assets)))
         return df
 
-    def panel(self):
+    def panel(self, universe="kospi200"):
         path = self.paths.file(Data.FEATURES)
         physical = pq.read_schema(path).names
         groups: dict[str, set[str]] = {}
@@ -107,13 +124,7 @@ class Market:
         absent = [f for f in base if f not in groups]
         if absent:
             raise KeyError(f"{path}: missing features {absent}")
-        universe = self.frame(Data.UNIVERSE)
-        observed = universe.to_numpy().ravel()
-        if not np.isin(observed[~pd.isna(observed)], [0, 1, False, True]).all():
-            raise ValueError(
-                "Universe must contain only booleans, 0/1, or missing values."
-            )
-        universe = universe.fillna(False).astype(bool)
+        universe = self.universe(universe)
         ever = set(universe.columns[universe.any(axis=0)])
         assets = sorted(set.intersection(*(groups[f] for f in base)) & ever)
         if not assets:

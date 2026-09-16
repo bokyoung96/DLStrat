@@ -127,6 +127,26 @@ class DataTests(unittest.TestCase):
             self.assertEqual(len(panel.dates), 2)
             self.assertTrue(panel.universe.all())
 
+    def test_kospi_universe_comes_from_market_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.snapshot(root)
+            dates = pd.date_range("2024-01-01", periods=2)
+            pd.DataFrame({"A1": ["KS", "KQ"], "A2": ["EX", "KS"]}, index=dates).to_parquet(
+                root / "market.parquet"
+            )
+            universe = Market(Root(root)).universe("kospi")
+            expected = pd.DataFrame(
+                {"A1": [True, False], "A2": [False, True]}, index=dates
+            )
+            expected.index.name = "date"
+            pd.testing.assert_frame_equal(universe, expected, check_freq=False)
+            pd.DataFrame({"A1": ["KQ", "KQ"]}, index=dates).to_parquet(
+                root / "market.parquet"
+            )
+            with self.assertRaisesRegex(ValueError, "KS"):
+                Market(Root(root)).universe("kospi")
+
     def test_tuple_columns_and_volume_alias(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)

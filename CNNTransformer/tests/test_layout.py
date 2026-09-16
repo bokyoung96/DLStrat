@@ -42,7 +42,7 @@ class LayoutTests(unittest.TestCase):
         raw.mkdir()
         (raw / "source.csv").write_text("source")
         result = Layout(self.root).publish(active)
-        self.assertEqual(result, old)
+        self.assertEqual(result, old.resolve())
         self.assertEqual((result / "price.parquet").read_text(), "new")
         archives = list((self.root / "old").iterdir())
         self.assertEqual(len(archives), 1)
@@ -71,7 +71,7 @@ class LayoutTests(unittest.TestCase):
         original = Path.rename
 
         def fail(source, destination):
-            if source == active:
+            if source == active.resolve():
                 raise OSError("injected promotion failure")
             return original(source, destination)
 
@@ -103,6 +103,24 @@ class LayoutTests(unittest.TestCase):
             Layout(self.root).publish(link)
         self.assertTrue((outside / "price.parquet").exists())
 
+    def test_symlinked_parent_root_can_publish_without_weakening_inner_links(self):
+        alias = self.root.parent / "alias"
+        try:
+            alias.symlink_to(self.root.parent, target_is_directory=True)
+        except OSError:
+            self.skipTest("Creating Windows symlinks requires privileges")
+        root = alias / "input"
+        self.snapshot(root / "data", "old")
+        active = self.snapshot(root / "qw-new", "new")
+        result = Layout(root).publish(active)
+        self.assertEqual((result / "price.parquet").read_text(), "new")
+
+        outside = self.snapshot(self.root.parent / "outside", "outside")
+        link = root / "qw-link"
+        link.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            Layout(root).publish(link)
+
     def test_organize_preserves_unknowns_and_archives_legacy_root(self):
         self.snapshot(self.root, "legacy")
         old_qw = self.snapshot(self.root / "qw-old", "previous")
@@ -111,7 +129,7 @@ class LayoutTests(unittest.TestCase):
         (self.root / "unknown.bin").write_bytes(b"keep")
         (self.root / "raw").mkdir()
         result = Layout(self.root).organize(active)
-        self.assertEqual(result, self.root / "data")
+        self.assertEqual(result, (self.root / "data").resolve())
         self.assertEqual((result / "price.parquet").read_text(), "new")
         self.assertFalse(old_qw.exists())
         self.assertFalse((self.root / "price.parquet").exists())
@@ -136,7 +154,7 @@ class LayoutTests(unittest.TestCase):
         original = Path.rename
 
         def fail(source, destination):
-            if source == self.root / "manifest.json":
+            if source == (self.root / "manifest.json").resolve():
                 raise OSError("injected legacy failure")
             return original(source, destination)
 

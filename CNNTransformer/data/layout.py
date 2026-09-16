@@ -17,23 +17,28 @@ class Layout:
     """
 
     def __init__(self, root):
-        self.root = Path(root).expanduser().resolve()
+        self.original_root = Path(root).expanduser()
+        if not self.original_root.is_absolute():
+            self.original_root = Path.cwd() / self.original_root
+        self.root = self.original_root.resolve()
 
     def _inside(self, path):
         path = Path(path).expanduser()
         if not path.is_absolute():
-            path = self.root / path
+            path = self.original_root / path
         resolved = path.resolve()
         if not resolved.is_relative_to(self.root):
             raise ValueError(f"Path must stay inside input root: {path}")
         for ancestor in (path, *path.parents):
-            if ancestor == self.root:
+            if ancestor == self.original_root:
                 break
             if (
                 ancestor.is_symlink()
                 or getattr(ancestor, "is_junction", lambda: False)()
             ):
                 raise ValueError(f"Linked paths cannot be moved: {path}")
+            if ancestor.resolve() == self.root:
+                break
         return resolved
 
     def _tree(self, path):

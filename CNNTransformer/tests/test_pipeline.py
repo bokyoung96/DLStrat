@@ -11,6 +11,32 @@ from stock.core.log import session_log
 
 
 class PipelineTests(unittest.TestCase):
+    def test_policy_change_reuses_images_but_not_old_training_receipts(self):
+        import hashlib
+        from unittest.mock import MagicMock
+        from stock.core.conf import Config
+
+        for name in ("images/20", "train/cnn_20_20/2020"):
+            with self.subTest(stage=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                cfg = Config(_base=root)
+                artifact = root / "out/model.pt"
+                artifact.parent.mkdir()
+                artifact.write_bytes(b"fixture")
+                identity = {"version": 1, "step": name, "config": cfg.state(), "data": {}}
+                key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+                folder = root / "out/pipeline"
+                folder.mkdir()
+                (folder / f"{key}.json").write_text(json.dumps({
+                    "outputs": ["model.pt"],
+                    "files": {"model.pt": hashlib.sha256(b"fixture").hexdigest()},
+                }))
+                job = Pipeline(root, resume=True)
+                job.log = MagicMock()
+                action = MagicMock(return_value=artifact)
+                self.assertEqual(job.step(name, cfg, action), [artifact])
+                self.assertEqual(action.call_count, 0 if name.startswith("images/") else 1)
+
     def test_cli_pipeline_routes_options_and_failure_code(self):
         from stock.run import main
 
@@ -83,6 +109,8 @@ class PipelineTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            configs = root / "configs"
+            configs.mkdir()
             for name in ("config", *("cnn", "cnn_mean", "transformer", "mfd")):
                 cfg = Config(
                     model="transformer" if name == "config" else name,
@@ -91,8 +119,8 @@ class PipelineTests(unittest.TestCase):
                     keep=0.5 if name == "mfd" else 0.8,
                     _base=root,
                 )
-                (root / f"{name}.json").write_text(json.dumps(cfg.state()))
-            (root / "backtest.json").write_text(
+                (configs / f"{name}.json").write_text(json.dumps(cfg.state()))
+            (configs / "backtest.json").write_text(
                 json.dumps({"data": "input/data", "end": "2026-08-31"})
             )
             job = Pipeline(root)
@@ -107,7 +135,7 @@ class PipelineTests(unittest.TestCase):
                 return [root / "out" / name / "artifact"]
 
             with patch.object(
-                job, "validate", return_value=Config.load(root / "config.json")
+                job, "validate", return_value=Config.load(configs / "config.json")
             ), patch.object(job, "step", side_effect=stage), patch(
                 "stock.data.cache.Cache"
             ) as cache, patch(
@@ -149,7 +177,7 @@ class PipelineTests(unittest.TestCase):
             resumed = Pipeline(root, resume=True)
             resumed.log = MagicMock()
             action = MagicMock()
-            self.assertEqual(resumed.step("train", cfg, action), [artifact])
+            self.assertEqual(resumed.step("train", cfg, action), [artifact.resolve()])
             action.assert_not_called()
             artifact.write_bytes(b"changed")
             resumed.completed.clear()
@@ -173,7 +201,8 @@ class PipelineTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for name in ("config", "cnn", "cnn_mean", "transformer", "mfd"):
             self.assertEqual(
-                Config.load(root / f"{name}.json").years, tuple(range(2020, 2027))
+                Config.load(root / "configs" / f"{name}.json").years,
+                tuple(range(2020, 2027)),
             )
 
     def test_data_failure_prevents_selection_and_training(self):

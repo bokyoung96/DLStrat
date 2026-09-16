@@ -1,0 +1,5 @@
+model,deferred_exits,delayed_sales_completed,max_delay_calendar_days,skipped_entries,already_held_entries,stale_asset_days,open_positions
+cnn,25,20,41,0,0,1655,5
+cnn_mean,25,20,41,0,0,1655,5
+transformer,23,19,41,0,0,1655,4
+mfd,19,15,41,0,0,1655,4
